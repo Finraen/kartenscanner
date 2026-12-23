@@ -137,6 +137,8 @@ Das Bildmodell `data/models/dinov2_small.onnx` ist ein ONNX-Export von [DINOv2 V
 
 Copyright (c) 2026 Finraen. Der Code steht unter der [MIT-Lizenz](LICENSE).
 
+Idee, Tests und Entscheidungen von Finraen, programmiert zusammen mit Claude (KI von Anthropic).
+
 Karten, Kartenbilder und Spielnamen gehören nicht zu diesem Projekt: Magic: The Gathering gehört Wizards of the Coast, das Digimon Card Game gehört Bandai. Kartendaten und Bilder kommen von [Scryfall](https://scryfall.com) und [DigimonCard.io](https://digimoncard.io) ([API-Dokumentation](https://digimoncard.io/api-documentation)), die Preise von [Cardmarket](https://www.cardmarket.com). Danke an alle drei.
 
 Das Release-ZIP enthält keine Kartenbilder und keine Digimon-Kartenliste. Die App lädt beides bei Bedarf direkt von der Quelle und hält die Anfragegrenze von DigimonCard.io ein.

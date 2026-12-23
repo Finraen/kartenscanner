@@ -139,6 +139,8 @@ The comments in the code are in German.
 
 Copyright (c) 2026 Finraen. The code is under the [MIT License](LICENSE).
 
+Idea, testing and decisions by Finraen, coded together with Claude (AI by Anthropic).
+
 Cards, card images and game names are not part of this project: Magic: The Gathering belongs to Wizards of the Coast, the Digimon Card Game belongs to Bandai. Card data and images come from [Scryfall](https://scryfall.com) and [DigimonCard.io](https://digimoncard.io) ([API documentation](https://digimoncard.io/api-documentation)), prices from [Cardmarket](https://www.cardmarket.com). Thanks to all three.
 
 The release ZIP contains no card images and no Digimon card list. The app loads both from the source when needed and respects the request limit of DigimonCard.io.
