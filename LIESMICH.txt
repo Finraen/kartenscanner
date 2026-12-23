@@ -1,0 +1,70 @@
+KARTENSCANNER – so geht's los
+=============================
+
+(English manual: MANUAL.txt)
+
+Der Kartenscanner erkennt Magic- und Digimon-Karten über die Handykamera und
+verwaltet deine Sammlung und Decks am PC. Alles läuft auf deinem PC, es gibt
+kein Konto und keine Cloud.
+
+Du brauchst
+-----------
+- Windows 10 oder 11 (64 Bit)
+- ein Handy mit Kamera (iPhone oder Android) im selben WLAN wie der PC
+- eine Halterung, die das Handy waagerecht mit der Kamera nach unten über die
+  Karte hält, etwa 15 bis 20 cm hoch. Welche, ist egal.
+
+Einrichten
+----------
+1. Das ZIP komplett entpacken, z. B. nach "Dokumente\Kartenscanner".
+   Nicht direkt aus dem ZIP heraus starten.
+2. Kartenscanner.exe öffnen.
+   - Windows-SmartScreen ("Der Computer wurde durch Windows geschützt"):
+     auf "Weitere Informationen" und dann "Trotzdem ausführen" klicken.
+     Das kommt, weil die EXE nicht gekauft-signiert ist.
+   - Windows-Firewall fragt nach dem Zugriff: "Zulassen" wählen (private
+     Netzwerke reicht). Sonst kann sich das Handy nicht verbinden.
+3. Die App läuft auf einem deutschen Windows auf Deutsch, sonst auf Englisch.
+   Umstellen: oben rechts auf die Regler klicken.
+4. Am Anfang ist nur Magic eingeschaltet. Sammelst du auch Digimon: oben
+   rechts auf die Regler klicken und "Beides" oder "Nur Digimon" wählen.
+   Die App lädt dann einmalig die Digimon-Kartenliste von DigimonCard.io
+   (dauert ein paar Sekunden, der PC muss online sein).
+5. Auf "Scannen" gehen und den QR-Code mit der Handykamera scannen.
+   - iPhone zeigt "Diese Verbindung ist nicht privat": auf "Details
+     einblenden" und dann "Diese Website besuchen" tippen. Das ist hier in
+     Ordnung, die Verbindung geht nur zwischen deinem Handy und deinem PC.
+   - Android (Chrome) warnt genauso: auf "Erweitert" und dann "Weiter zu ..."
+     tippen.
+   - Kamera erlauben.
+   - Tipp: Im Teilen-Menü "Zum Home-Bildschirm" wählen, dann startet die
+     Scanseite künftig wie eine App.
+6. Handy in die Halterung legen, eine Karte darunterlegen und auf der
+   Handyseite unter Einstellungen einmal "Rahmen finden" tippen.
+   Danach scannt das Handy jede neue Karte automatisch.
+
+Gut zu wissen
+-------------
+- Beim ersten Start lädt die App die aktuellen Cardmarket-Preise und beim
+  Anzeigen die Kartenbilder aus dem Internet. Das kann ein paar Sekunden
+  dauern, danach sind sie gespeichert.
+- Deine Sammlung liegt in data\sammlung.db. Bei jedem Start legt die App
+  eine Sicherung in data\backups an (die letzten 10).
+- Ein Update: neue Version in einen neuen Ordner entpacken und aus dem
+  alten data-Ordner diese Dateien in den neuen data-Ordner kopieren:
+  sammlung.db, settings.json, token.txt und den Ordner backups.
+  Dann sind Sammlung, Einstellungen und Handy-Kopplung wieder da.
+- Läuft etwas schief, steht der Grund meist in data\app.log.
+
+Lizenz und Rechte
+-----------------
+Kartenscanner: Copyright (c) 2026 Finraen,
+MIT-Lizenz (LICENSE.txt).
+Mitgelieferte Programme, Modelle und Schriften: LICENSES-THIRD-PARTY.txt.
+Magic: The Gathering gehört Wizards of the Coast, das Digimon Card Game gehört
+Bandai. Kartendaten von Scryfall (scryfall.com) und DigimonCard.io
+(digimoncard.io/api-documentation), Preise von Cardmarket.
+
+Kartenscanner is unofficial Fan Content permitted under the Fan Content
+Policy. Not approved/endorsed by Wizards. Portions of the materials used are
+property of Wizards of the Coast. (c)Wizards of the Coast LLC.

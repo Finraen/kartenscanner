@@ -1,0 +1,62 @@
+/* Kartenscanner · Richtung B3 „Spielhalle bei Nacht“ (oil-ui Runde 2, gewählt), Schrift Righteous + Nunito · unslop + Hallmark-Floor:
+   Tokens an :root, keine transition: all, Fokus sichtbar, reduzierte Bewegung, keine Versalien-Labels.
+   Bewusste Abweichung von unslop: farbiges LCD und leuchtende Pixel – vom Nutzer gewünscht, Farbe trägt Bedeutung (Kartenfarbe). */
+/* Righteous für Titel (90er-Spielepackung), Nunito für alles andere – vom Nutzer gewählt */
+@font-face { font-family: "Righteous"; font-weight: 400; font-display: swap; src: url(./fonts/righteous-400.woff2) format("woff2"); }
+@font-face { font-family: "Nunito"; font-weight: 400; font-display: swap; src: url(./fonts/nunito-400.woff2) format("woff2"); }
+@font-face { font-family: "Nunito"; font-weight: 600; font-display: swap; src: url(./fonts/nunito-600.woff2) format("woff2"); }
+@font-face { font-family: "Nunito"; font-weight: 700; font-display: swap; src: url(./fonts/nunito-700.woff2) format("woff2"); }
+@font-face { font-family: "VT323"; font-weight: 400; font-display: swap; src: url(./fonts/vt323-400.woff2) format("woff2"); }
+
+:root {
+  /* Nachtblau statt Schwarz */
+  --bg: #161a35;
+  --bg-2: #1b2042;
+  --cab: #262c58;
+  --cab-2: #303770;
+  --cab-3: #3a4282;
+  --pocket: #20264c;
+  --screen: #07081a;
+  --screen-edge: #0d0f26;
+  --line: rgba(238, 240, 255, .10);
+  --line-2: rgba(238, 240, 255, .20);
+  --ink: #eef0ff;
+  --ink-2: #b2b7da;
+  --ink-3: #8a90bb;
+  /* Signal: Automaten-Gelb für die Hauptaktion, Pink für den zweiten Knopf, Türkis für Bildschirmtext */
+  --yel: #ffd23d;
+  --yel-deep: #b08a00;
+  --yel-ink: #1d1600;
+  --pink: #ff4f9a;
+  --pink-deep: #a01c55;
+  --teal: #2fd6c3;
+  --miss: #ff5a3c;
+  --ok: #43d17a;
+  /* Kartenfarben – Magic (W U B R G, farblos, mehrfarbig) und Digimon */
+  --c-w: #fff6dc; --c-u: #3fa7ff; --c-b: #a69bb8; --c-r: #ff5a3c; --c-g: #43d17a; --c-c: #c08a55; --c-m: #ffb627;
+  --c-yellow: #ffd23d; --c-purple: #b77cff;
+  --ui: "Nunito", system-ui, sans-serif;
+  --head: "Righteous", "Nunito", system-ui, sans-serif;
+  --pixel: "VT323", ui-monospace, monospace;
+  --ease: cubic-bezier(.22, 1, .36, 1);
+  --dur-micro: 140ms;
+  --dur-short: 220ms;
+  --dur-enter: 420ms;
+  --r-sm: 6px; --r-ctl: 10px; --r-card: 14px; --r-panel: 24px;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; overflow-x: clip; height: 100%; }
+body { background: var(--bg); color: var(--ink); font: 400 15px/1.45 var(--ui); -webkit-font-smoothing: antialiased; }
+h1, h2, h3, .head { font-family: var(--head); font-weight: 400; letter-spacing: .01em; }
+#root { height: 100%; }
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--yel); outline-offset: 2px; transition: none; }
+.px-font { font-family: var(--pixel); }
+.num { font-variant-numeric: tabular-nums; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+}

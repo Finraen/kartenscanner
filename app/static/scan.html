@@ -1,0 +1,516 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Kartenscanner</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Scanner">
+<meta name="theme-color" content="#161a35">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/static/icon-180.png">
+<style>
+  /* Spielhallen-Look wie die App (B3): Nachtblau, Automaten-Gelb, VT323 nur für Bildschirmtext */
+  @font-face { font-family:"Nunito"; font-weight:400; src:url(/static/fonts/nunito-400.woff2) format("woff2"); }
+  @font-face { font-family:"Nunito"; font-weight:600; src:url(/static/fonts/nunito-600.woff2) format("woff2"); }
+  @font-face { font-family:"Righteous"; font-weight:400; src:url(/static/fonts/righteous-400.woff2) format("woff2"); }
+  @font-face { font-family:"VT323"; font-weight:400; src:url(/static/fonts/vt323-400.woff2) format("woff2"); }
+  :root { --bg:#161a35; --page:#262c58; --page-deep:#141833; --line:rgba(238,240,255,.18); --fg:#eef0ff; --dim:#b2b7da;
+          --acc:#ffd23d; --acc-deep:#b08a00; --acc-ink:#1d1600; --cyan:#2fd6c3; --cyan-deep:#168f82; --ok:#43d17a;
+          --amber:#ff9f1c; --bad:#ff5a3c; --bad-deep:#a3311c; --screen:#07081a; --ease:cubic-bezier(.22,1,.36,1); }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--fg); font:400 16px/1.35 Nunito,system-ui,-apple-system,sans-serif; overflow:hidden; }
+  #stage { position:fixed; inset:0; }
+  video, #ov { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
+  #ov { touch-action:none; }
+  .hidden { display:none !important; }
+
+  /* Ein Knopf-Aussehen für alles; nur die Farbe sagt, was er ist */
+  button, .btn { font:600 16px/1.1 Nunito,system-ui,sans-serif; color:var(--fg); background:var(--page); border:0; border-radius:12px;
+    min-height:52px; padding:0 16px; box-shadow:0 4px 0 var(--page-deep); display:inline-flex; align-items:center; justify-content:center; gap:8px;
+    transition:transform .08s, box-shadow .08s, background .2s; cursor:pointer; }
+  button:active, .btn:active { transform:translateY(3px); box-shadow:0 1px 0 var(--page-deep); }
+  button.primary, .btn.primary { background:var(--acc); color:var(--acc-ink); box-shadow:0 4px 0 var(--acc-deep); }
+  button.primary:active { box-shadow:0 1px 0 var(--acc-deep); }
+  button[aria-pressed="true"] { background:var(--cyan); color:#04211d; box-shadow:0 4px 0 var(--cyan-deep); }
+  button.danger { background:var(--bad); color:#240600; box-shadow:0 4px 0 var(--bad-deep); }
+  button[aria-disabled="true"] { opacity:.5; }
+  button svg { width:22px; height:22px; flex:none; }
+  select { font:600 16px Nunito,system-ui,sans-serif; color:var(--fg); background:var(--page); border:0; border-radius:12px; min-height:52px; padding:0 14px;
+    box-shadow:0 4px 0 var(--page-deep); width:100%; appearance:none;
+    background-image:linear-gradient(45deg,transparent 50%,var(--dim) 50%),linear-gradient(135deg,var(--dim) 50%,transparent 50%);
+    background-position:calc(100% - 22px) 50%,calc(100% - 16px) 50%; background-size:6px 6px; background-repeat:no-repeat; }
+  input[type=range] { width:100%; accent-color:var(--acc); height:32px; }
+
+  /* Oben nur Verbindung und Einstellungen – alles Seltene liegt im Einstellungs-Blatt */
+  #top { position:fixed; top:0; left:0; right:0; display:flex; justify-content:space-between; align-items:center; gap:12px;
+    padding:max(12px,env(safe-area-inset-top)) 16px 12px; background:linear-gradient(#161a35dd,#161a3500); pointer-events:none; }
+  #top > * { pointer-events:auto; }
+  #conn { display:inline-flex; align-items:center; gap:8px; padding:6px 12px; border-radius:99px; background:#07081acc; font:400 20px/1 VT323,monospace; color:var(--dim); }
+  #conn i { width:10px; height:10px; border-radius:50%; background:var(--dim); }
+  #conn.ok i { background:var(--ok); box-shadow:0 0 8px var(--ok); } #conn.bad i { background:var(--bad); box-shadow:0 0 8px var(--bad); }
+  #menuBtn { width:52px; padding:0; }
+
+  /* Unten: Ergebnis-Bildschirm + die drei Knöpfe, die man beim Scannen braucht (Daumenbereich) */
+  #bottom { position:fixed; left:0; right:0; bottom:0; display:grid; gap:12px; padding:24px 16px max(16px,env(safe-area-inset-bottom));
+    background:linear-gradient(#161a3500,#161a35f2 28%); pointer-events:none; }
+  #bottom > * { pointer-events:auto; }
+  #result { height:124px; padding:12px 16px; border-radius:16px; background:var(--screen); box-shadow:inset 0 0 0 3px #0d0f26;
+    display:grid; align-content:center; gap:4px; overflow:hidden; transition:box-shadow .25s var(--ease); }
+  #result .msg { font:400 26px/1.1 VT323,monospace; color:var(--cyan); }
+  #result .hint { font:400 19px/1.15 VT323,monospace; color:var(--dim); }
+  #result .name { font:600 24px/1.15 Nunito,system-ui,sans-serif; color:var(--acc); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #result .tags { display:flex; align-items:center; gap:10px; font:400 22px/1 VT323,monospace; color:var(--cyan); }
+  #result .lang { font:400 30px/1 VT323,monospace; padding:2px 8px; border:2px solid currentColor; border-radius:6px; color:var(--acc); animation:stamp .14s var(--ease); }
+  #result .alt { font:400 18px/1.1 VT323,monospace; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #result .check { color:var(--amber); }
+  @keyframes stamp { from { transform:scale(.85); opacity:0; } }
+  #result[data-state="watching"] .msg::after { content:"_"; animation:blink 1s steps(1) infinite; }
+  #result[data-state="sending"] { box-shadow:inset 0 0 0 3px var(--acc-deep); }
+  #result[data-state="ok"] { box-shadow:inset 0 0 0 3px var(--ok), 0 0 18px #43d17a55; }
+  #result[data-state="unsure"] { box-shadow:inset 0 0 0 3px var(--amber), 0 0 18px #ff9f1c44; }
+  #result[data-state="empty"] .msg { color:var(--dim); }
+  #result[data-state="error"] { box-shadow:inset 0 0 0 3px var(--bad); } #result[data-state="error"] .msg { color:var(--bad); font-size:22px; }
+  #scanRow { display:grid; grid-template-columns:1fr 76px 76px; gap:12px; }
+  #now { min-height:64px; font-size:19px; }
+  #scanRow .sq { min-height:64px; padding:0; flex-direction:column; gap:2px; font-size:13px; }
+
+  /* Einstellungs-Blatt: fährt von unten hoch */
+  #setup { position:fixed; left:0; right:0; bottom:0; z-index:4; padding:20px 16px max(20px,env(safe-area-inset-bottom)); border-radius:20px 20px 0 0;
+    background:#1c2147; box-shadow:0 -12px 40px #0008; display:grid; gap:16px; max-height:88%; overflow:auto;
+    transform:translateY(105%); transition:transform .24s var(--ease); }
+  #setup.open { transform:none; }
+  #scrim { position:fixed; inset:0; z-index:3; background:#0007; opacity:0; pointer-events:none; transition:opacity .24s; }
+  #scrim.open { opacity:1; pointer-events:auto; }
+  .head { display:flex; justify-content:space-between; align-items:center; }
+  .head h2 { margin:0; font:400 22px/1 Righteous,Nunito,sans-serif; }
+  .item { display:grid; gap:6px; }
+  .item > button { width:100%; }
+  .item small, .item label { color:var(--dim); font-size:14px; }
+  #foot { font:400 17px/1.2 VT323,monospace; color:var(--dim); display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+
+  /* Rahmen von Hand: eigenes Feld unten, alles andere weg */
+  #calibPanel { position:fixed; left:0; right:0; bottom:0; padding:16px 16px max(16px,env(safe-area-inset-bottom)); background:#1c2147ee;
+    border-radius:20px 20px 0 0; display:grid; gap:12px; }
+  #calibPanel p { margin:0; color:var(--dim); font-size:15px; }
+  #calibPanel .grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  #calibDone { grid-column:1 / -1; }
+  body:not(.calib) #calibPanel { display:none; }
+  body.calib #bottom, body.calib #top { display:none; }
+
+  /* Startbildschirm als Automaten-Bildschirm: schwarz, Scanlines, Pixelschrift */
+  .mark { font:600 14px/1 Nunito,sans-serif; color:var(--dim); text-shadow:0 1px 3px #000; }
+  #start { position:fixed; inset:0; display:grid; grid-template-columns:minmax(0,1fr); align-content:center; justify-items:center; overflow-wrap:anywhere; gap:20px; text-align:center; padding:24px; z-index:5;
+    background:radial-gradient(120% 70% at 30% 0%, rgba(255,255,255,.06), transparent 55%), var(--screen); }
+  #start::after { content:""; position:absolute; inset:0; pointer-events:none; background:repeating-linear-gradient(0deg, rgba(255,255,255,.06) 0 1px, transparent 1px 3px); }
+  #start > * { position:relative; z-index:1; }
+  #start .boot { display:grid; grid-template-columns:repeat(3, 14px); gap:4px; }
+  #start .boot i { height:14px; border-radius:3px; animation:boot .5s var(--ease) both; }
+  @keyframes boot { from { opacity:0; transform:scale(.3); } }
+  #start h1 { margin:0; font:400 40px/1.1 Righteous,Nunito,sans-serif; color:#fff; }
+  #start .ready { font:400 26px/1 VT323,monospace; color:var(--dim); }
+  #start .ready.ok { color:var(--cyan); } #start .ready.bad { color:var(--bad); }
+  #start .ready::after { content:"_"; animation:blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity:0; } }
+  #start p { color:var(--dim); margin:0; max-width:30ch; font-size:18px; line-height:1.45; }
+  #start .btn, #start button { min-height:64px; padding:0 32px; font-size:20px; border-radius:16px; }
+  #fallback { display:none; }
+
+  @media (prefers-reduced-motion: reduce) {
+    #start .boot i, #start .ready::after, #result .lang, #result[data-state="watching"] .msg::after { animation:none; }
+    #setup, #scrim, #result { transition:none; }
+  }
+  /* Handy liegt flach -> iOS dreht nicht mit; ganze Oberfläche selbst drehen (fixed-Kinder hängen am transformierten #app) */
+  #app { position:fixed; top:50%; left:50%; width:100vw; height:100dvh; transform:translate(-50%,-50%) rotate(var(--r,0deg)); }
+  body.side #app { width:100dvh; height:100vw; }
+  body.side #bottom, body.side #setup, body.side #calibPanel { max-width:460px; margin:0 auto; }
+</style>
+</head>
+<body>
+<div id="app">
+<div id="start">
+  <div class="boot" aria-hidden="true">
+    <i style="background:#ff5a3c"></i><i style="background:#ffd23d;animation-delay:80ms"></i><i style="background:#2fd6c3;animation-delay:160ms"></i><i style="background:#2fd6c3;animation-delay:240ms"></i><i style="background:#ff5a3c;animation-delay:320ms"></i><i style="background:#ffd23d;animation-delay:400ms"></i>
+  </div>
+  <h1>Kartenscanner</h1>
+  <div class="ready" id="ready" data-en="Connecting to the PC">Verbinde mit dem PC</div>
+  <p id="startHint" data-en="Put the phone in the holder. The first time, the browser asks for the camera: tap “Allow”.">Leg das Handy in die Halterung. Beim ersten Mal fragt der Browser nach der Kamera: tippe auf „Erlauben“.</p>
+  <button class="primary" id="go" data-en="Start camera">Kamera starten</button>
+  <label id="fallbackWrap" class="btn hidden"><span data-en="Take a photo">Foto machen</span><input type="file" accept="image/*" capture="environment" id="fallback"></label>
+  <span class="mark">© Finraen</span>
+</div>
+
+<div id="stage"><video id="v" playsinline muted autoplay></video><canvas id="ov"></canvas></div>
+
+<div id="top">
+  <span id="conn" role="status"><i></i><span>PC</span></span>
+  <span class="mark">© Finraen</span>
+  <button id="menuBtn" aria-label="Einstellungen öffnen" data-en-label="Open settings" aria-expanded="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+  </button>
+</div>
+
+<div id="bottom">
+  <div id="result" aria-live="polite" data-state="idle"><div class="msg" data-en="Insert a card">Schieb eine Karte ein</div></div>
+  <div id="scanRow">
+    <button class="primary" id="now" data-en="Scan now">Jetzt scannen</button>
+    <button id="light" class="sq" aria-pressed="false" aria-label="Licht ein- oder ausschalten" data-en-label="Turn the light on or off">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6c0 2-2 2-2 4v10a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V10c0-2-2-2-2-4V2h12z"/><path d="M6 6h12"/><path d="M12 12v2"/></svg>
+      <span data-en="Light">Licht</span>
+    </button>
+    <button id="auto" class="sq" aria-pressed="true" aria-label="Automatisch scannen, sobald eine Karte stillliegt" data-en-label="Scan automatically once a card lies still">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg>
+      <span data-en="Auto scan">Auto-Scan</span>
+    </button>
+  </div>
+</div>
+
+<div id="scrim"></div>
+<div id="setup" role="dialog" aria-label="Einstellungen" data-en-label="Settings" inert>
+  <div class="head"><h2 data-en="Settings">Einstellungen</h2><button id="menuClose" data-en="Close">Schließen</button></div>
+  <div class="item"><button class="primary" id="autoTop" data-en="Find frame">Rahmen finden</button><small data-en="Insert a card and the PC sets frame and zoom.">Karte einlegen, der PC setzt Rahmen und Zoom.</small></div>
+  <div class="item"><button id="calib" data-en="Set frame by hand">Rahmen von Hand</button><small data-en="Drag the corners onto the card yourself.">Ecken selbst auf die Karte ziehen.</small></div>
+  <div class="item"><label for="cam" data-en="Camera">Kamera</label><select id="cam"></select><small data-en="“Main camera” is almost always right.">„Hauptkamera“ passt fast immer.</small></div>
+  <div class="item hidden" id="zoomWrap"><label for="zoom">Zoom</label><input type="range" id="zoom" step="0.1"><small data-en="The card should fill the frame well.">Die Karte soll den Rahmen gut füllen.</small></div>
+  <div class="item"><button id="uirot" data-en="Rotate screen">Bildschirm drehen</button><small data-en="Rotates the display by 90 degrees.">Dreht die Anzeige um 90 Grad.</small></div>
+  <div id="foot"><span id="status2"></span><span>Version __PAGE_V__</span></div>
+</div>
+
+<div id="calibPanel">
+  <div class="head"><h2 data-en="Set frame by hand">Rahmen von Hand</h2></div>
+  <p data-en="Drag the 4 dots onto the corners of the card. The green dot belongs at the top left.">Zieh die 4 Punkte auf die Ecken der Karte. Der grüne Punkt gehört oben links hin.</p>
+  <div class="grid">
+    <button class="primary" id="autoCal" data-en="Find frame">Rahmen finden</button>
+    <button id="rot" data-en="Rotate card">Karte drehen</button>
+    <button class="danger" id="reset" data-en="Reset">Zurücksetzen</button>
+    <button id="undo" disabled data-en="Undo">Rückgängig</button>
+    <button class="primary" id="calibDone" data-en="Done">Fertig</button>
+  </div>
+</div>
+</div>
+
+<script>
+const token = new URLSearchParams(location.search).get('t');
+const $ = id => document.getElementById(id);
+// Sprache kommt vom PC (<html lang>). Feste Texte tragen ihre englische Fassung in data-en, alles andere läuft über t()
+const EN = document.documentElement.lang === 'en';
+const t = (de, en) => EN ? en : de;
+if (EN) {
+  document.querySelectorAll('[data-en]').forEach(el => { el.textContent = el.dataset.en; });
+  document.querySelectorAll('[data-en-label]').forEach(el => el.setAttribute('aria-label', el.dataset.enLabel));
+}
+const ls = k => { try { return localStorage.getItem(k); } catch { return null; } }; // privater Modus: Speicher kann gesperrt sein
+const store = (k, val) => { try { localStorage.setItem(k, val); } catch {} };
+
+// Ergebnis-Bildschirm: ein Zustand (Rahmenfarbe) + Text; Text immer über textContent, nie als HTML
+function show(state, msg, hint) {
+  const el = $('result'); el.dataset.state = state; el.textContent = '';
+  const m = document.createElement('div'); m.className = 'msg'; m.textContent = msg; el.append(m);
+  if (hint) { const h = document.createElement('div'); h.className = 'hint'; h.textContent = hint; el.append(h); }
+}
+const netError = e => e instanceof TypeError ? t('Keine Verbindung zum PC. Läuft das Programm, und ist das Handy im selben WLAN?', 'No connection to the PC. Is the program running, and is the phone on the same Wi-Fi?') : e.message;
+
+// Lebenszeichen an den PC: dort verschwindet dann der QR-Code. Der PC meldet seine Seitenversion;
+// nach einem Update lädt sich die Seite selbst neu (Home-Bildschirm-App hat keinen Neu-laden-Knopf)
+const PAGE_V = '__PAGE_V__';
+function setConn(ok) {
+  $('conn').className = ok ? 'ok' : 'bad'; $('conn').lastChild.textContent = ok ? 'PC' : t('PC fehlt', 'No PC');
+  const r = $('ready'); r.className = 'ready ' + (ok ? 'ok' : 'bad'); r.textContent = ok ? t('Mit dem PC verbunden', 'Connected to the PC') : t('PC nicht erreichbar', 'PC not reachable');
+}
+const ping = () => fetch('/api/ping', { method: 'POST', headers: { 'X-Token': token } })
+  .then(r => r.ok ? r.json() : null).then(d => {
+    setConn(!!d);
+    if (d && d.v && d.v !== PAGE_V) { show('sending', t('Neue Version, lädt neu', 'Updated, reloading')); setTimeout(() => location.reload(), 600); }
+  }).catch(() => setConn(false));
+ping(); setInterval(ping, 5000);
+// Bildschirm anlassen: der Browser hebt das bei jedem App-Wechsel auf, deshalb beim Zurückkommen neu anfordern
+const keepAwake = async () => { try { await navigator.wakeLock?.request('screen'); } catch {} };
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { ping(); if (stream) keepAwake(); } });
+
+const v = $('v'), ov = $('ov'), octx = ov.getContext('2d');
+let stream, track, busy = false, calibrating = false;
+// Vier Kartenecken in Anteilen des Videobilds. Die Kamera schaut evtl. schräg ins Fach -> freies Viereck statt Rechteck.
+// k = welche der vier Ecken die obere linke Ecke der Karte ist (Karte kann im Bild gedreht liegen)
+const defQuad = () => ({ c: [[.35, .25], [.65, .25], [.65, .75], [.35, .75]], k: 0 });
+let g = JSON.parse(ls('quad') || 'null') || defQuad();
+const saveGuide = () => store('quad', JSON.stringify(g));
+const cornersPx = () => g.c.map(([x, y]) => [x * v.videoWidth, y * v.videoHeight]);
+function bboxPx() {
+  const p = cornersPx(), xs = p.map(q => q[0]), ys = p.map(q => q[1]);
+  // 8 % Rand: die Karte liegt im Schacht nie exakt im Rahmen, der PC sucht sie im Rand selbst
+  const pad = .08 * Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+  const x = Math.max(0, Math.min(...xs) - pad), y = Math.max(0, Math.min(...ys) - pad);
+  return { x, y, w: Math.min(v.videoWidth, Math.max(...xs) + pad) - x, h: Math.min(v.videoHeight, Math.max(...ys) + pad) - y };
+}
+// Layout-Größe (ohne Drehung), nicht getBoundingClientRect – das liefert bei 90° vertauschte Maße
+const box = () => ({ width: ov.clientWidth, height: ov.clientHeight });
+function viewMap() { // Video-Pixel -> Bildschirm (object-fit: contain)
+  const r = box(), s = Math.min(r.width / v.videoWidth, r.height / v.videoHeight);
+  return { s, ox: (r.width - v.videoWidth * s) / 2, oy: (r.height - v.videoHeight * s) / 2 };
+}
+let uiRot = +(ls('uirot') || 0);
+function applyUiRot() {
+  document.body.style.setProperty('--r', uiRot + 'deg');
+  document.body.classList.toggle('side', uiRot % 180 !== 0);
+}
+applyUiRot();
+let autoOn = ls('autoscan') !== '0';
+function draw() {
+  const dpr = devicePixelRatio || 1, r = box();
+  if (ov.width !== r.width * dpr) { ov.width = r.width * dpr; ov.height = r.height * dpr; }
+  octx.setTransform(dpr, 0, 0, dpr, 0, 0); octx.clearRect(0, 0, r.width, r.height);
+  if (!v.videoWidth) return;
+  const m = viewMap(), p = cornersPx().map(([x, y]) => [m.ox + x * m.s, m.oy + y * m.s]);
+  const path = () => { octx.beginPath(); p.forEach(([x, y], i) => i ? octx.lineTo(x, y) : octx.moveTo(x, y)); octx.closePath(); };
+  octx.lineWidth = 3; octx.strokeStyle = calibrating ? '#2fd6c3' : '#ffd23d';
+  octx.shadowColor = octx.strokeStyle; octx.shadowBlur = 12;
+  path(); octx.stroke();
+  // Auto-Scan-Fortschritt: der Rahmen füllt sich grün, während die Karte stillliegt – zeigt, warum noch nicht ausgelöst wurde
+  if (!calibrating && autoOn && still > 0) {
+    const len = p.reduce((s, q, i) => s + Math.hypot(q[0] - p[(i + 1) % 4][0], q[1] - p[(i + 1) % 4][1]), 0);
+    octx.save(); octx.lineWidth = 6; octx.strokeStyle = octx.shadowColor = '#43d17a';
+    octx.setLineDash([len * Math.min(1, still / 4), len]); path(); octx.stroke(); octx.restore();
+  }
+  p.forEach(([x, y], i) => {
+    const tl = i === g.k; // Markierung: obere linke Ecke der Karte
+    if (!calibrating && !tl) return;
+    const big = calibrating && drag && drag.i === i;
+    octx.beginPath(); octx.arc(x, y, calibrating ? (big ? 22 : 16) : 7, 0, 7);
+    octx.fillStyle = tl ? '#43d17a' : '#2fd6c355'; octx.fill(); octx.stroke();
+  });
+}
+
+async function startCam(deviceId) {
+  stream?.getTracks().forEach(tr => tr.stop());
+  stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: deviceId
+    ? { deviceId: { exact: deviceId }, width: { ideal: 3840 }, height: { ideal: 2160 } }
+    : { facingMode: 'environment', width: { ideal: 3840 }, height: { ideal: 2160 } } });
+  v.srcObject = stream; track = stream.getVideoTracks()[0];
+  await v.play();
+  const caps = track.getCapabilities?.() || {};
+  if (caps.zoom) {
+    const z = $('zoom'); z.min = caps.zoom.min; z.max = Math.min(caps.zoom.max, 6);
+    z.value = ls('zoom') || track.getSettings().zoom || 1;
+    z.oninput = () => { track.applyConstraints({ advanced: [{ zoom: +z.value }] }); store('zoom', z.value); resync = true; };
+    z.oninput(); $('zoomWrap').classList.remove('hidden');
+  } else $('zoomWrap').classList.add('hidden');
+  // Blitzlicht als Dauerlicht: nur schaltbar, wenn der Browser es über die Kamera steuern kann
+  const lightBtn = $('light');
+  if (caps.torch) {
+    let on = ls('torch') === '1';
+    const apply = async () => {
+      try { await track.applyConstraints({ advanced: [{ torch: on }] }); } catch { on = false; }
+      lightBtn.setAttribute('aria-pressed', on); lightBtn.removeAttribute('aria-disabled'); store('torch', on ? '1' : '0');
+    };
+    lightBtn.onclick = () => { on = !on; apply(); };
+    apply();
+  } else {
+    // Sichtbar lassen, damit klar ist, warum es kein Licht gibt (Browser darf das Kameralicht nicht steuern)
+    lightBtn.setAttribute('aria-disabled', 'true'); lightBtn.setAttribute('aria-pressed', 'false');
+    lightBtn.onclick = () => show('empty', t('Licht geht hier nicht', 'No light here'), t('Der Browser kann das Handylicht nicht schalten. Stell eine Lampe seitlich neben den Scanner.', 'The browser cannot switch the phone light. Put a lamp beside the scanner.'));
+  }
+  const s = track.getSettings();
+  $('status2').textContent = `${s.width}×${s.height}`;
+}
+
+// iOS-Kameranamen -> verständlich. Erster Treffer gewinnt; der Originalname bleibt als title erhalten.
+const CAM_NAMES = [
+  [/triple|dreifach/i, t('Hauptkamera', 'Main camera')], [/dual.?wide|dual.?weitwinkel/i, t('Hauptkamera + Nah', 'Main camera + close-up')],
+  [/ultra.?wide|ultraweitwinkel/i, t('Nah / Makro', 'Close-up / macro')], [/tele/i, t('Zoom-Kamera', 'Zoom camera')], [/dual/i, 'Normal + Zoom'],
+  [/front|vorder/i, t('Vorne (Selfie)', 'Front (selfie)')], [/rückseit|back|rear/i, 'Normal'],
+];
+const camName = (label, i) => label ? (CAM_NAMES.find(([re]) => re.test(label))?.[1] ?? label) : `${t('Kamera', 'Camera')} ${i + 1}`;
+async function listCams() {
+  const cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput')
+    .sort((a, b) => /front|vorder/i.test(a.label) - /front|vorder/i.test(b.label)); // Selfie-Kamera ans Ende, nutzt in der Halterung nichts
+  // iPhone Pro: virtuelle Mehrfach-Kamera wechselt bei kurzer Distanz automatisch auf Makro
+  const best = cams.find(c => /triple|dreifach/i.test(c.label)) || cams.find(c => /dual.?wide|dual.?weitwinkel/i.test(c.label));
+  const sel = $('cam'); sel.innerHTML = '';
+  cams.forEach((c, i) => { const o = new Option(camName(c.label, i) + (c === best ? t(' (empfohlen)', ' (recommended)') : ''), c.deviceId); o.title = c.label; sel.add(o); });
+  const saved = ls('cam'), pick = cams.find(c => c.deviceId === saved) || best;
+  if (pick) { sel.value = pick.deviceId; if (pick.deviceId !== track.getSettings().deviceId) await startCam(pick.deviceId); }
+  sel.onchange = async () => { store('cam', sel.value); await startCam(sel.value); };
+}
+
+let actx;
+function beep(ok) {
+  try {
+    const o = actx.createOscillator(), gn = actx.createGain();
+    o.frequency.value = ok ? 1320 : 330; gn.gain.value = .15; o.connect(gn).connect(actx.destination);
+    o.start(); o.stop(actx.currentTime + (ok ? .09 : .2));
+  } catch {}
+  navigator.vibrate?.(ok ? 40 : [60, 40, 60]);
+}
+
+function cropCanvas(maxSide) { // Bereich um die 4 Ecken + Ecken in Kartenreihenfolge; Entzerren macht der Server
+  const b = bboxPx(), s = Math.min(1, maxSide / Math.max(b.w, b.h));
+  const c = document.createElement('canvas'); c.width = Math.round(b.w * s); c.height = Math.round(b.h * s);
+  c.getContext('2d').drawImage(v, b.x, b.y, b.w, b.h, 0, 0, c.width, c.height);
+  const p = cornersPx(), quad = [0, 1, 2, 3].map(i => p[(g.k + i) % 4]).map(([x, y]) => [(x - b.x) * s, (y - b.y) * s]);
+  return { c, quad };
+}
+
+function showCard(d) {
+  const el = $('result'); el.dataset.state = d.unsure ? 'unsure' : 'ok'; el.textContent = '';
+  const add = (cls, text, parent = el) => { const n = document.createElement(parent === el ? 'div' : 'span'); n.className = cls; n.textContent = text; parent.append(n); return n; };
+  add('name', d.name);
+  const tags = add('tags', '');
+  add('lang', d.game === 'dcg' ? 'EN' : (d.lang === 'DE' || d.lang === 'EN' ? d.lang : '?'), tags);
+  add('', d.game === 'dcg' ? `Digimon · ${d.number}` : (d.lang === '?' ? t('Magic · Sprache unklar', 'Magic · language unclear') : 'Magic'), tags);
+  if (d.unsure) add('check', t('am PC prüfen', 'check on PC'), tags);
+  if (d.alternatives.length) add('alt', t('vielleicht auch: ', 'maybe: ') + d.alternatives.join(', '));
+}
+
+async function send(blob, quad) {
+  busy = true;
+  show('sending', t('Erkenne …', 'Recognizing …'));
+  try {
+    const headers = { 'X-Token': token, 'X-Page': PAGE_V, 'Content-Type': 'image/jpeg' };
+    if (quad) headers['X-Quad'] = quad.flat().map(n => n.toFixed(1)).join(',');
+    const r = await fetch('/api/recognize', { method: 'POST', headers, body: blob });
+    if (r.status === 403) { location.reload(); return; } // neue Version am PC oder Zugang abgelaufen: Seite zeigt dann den Hinweis
+    if (!r.ok) throw new Error(r.status === 503 ? t('Der PC startet die Erkennung noch. Versuch es gleich nochmal.', 'The PC is still loading. Try again in a moment.') : t(`Der PC meldet einen Fehler (${r.status}).`, `The PC reports an error (${r.status}).`));
+    const d = await r.json();
+    if (!d.card) {
+      // Einmal nachfassen (Kamera war vielleicht kurz unscharf); danach dieses Bild als „leeres Fach“ merken und nicht mehr senden
+      if (!retried) { retried = true; setTimeout(() => { if (!busy) scanNow(); }, 700); }
+      else { emptySig = lastSent; retried = false; }
+      show('empty', d.sharp < 70 ? t('Unscharf oder Fach leer', 'Blurry or slot empty') : t('Karte nicht erkannt', 'Card not recognized'), t('Schieb die Karte nochmal ein.', 'Insert the card again.')); return;
+    }
+    retried = false;
+    showCard(d);
+    beep(d.lang !== '?' && !d.unsure); // unsicher: tiefer Ton
+    if (d.turn) { g.k = (g.k + d.turn) % 4; saveGuide(); } // PC hat die richtige Drehung gefunden: für die nächsten Scans merken
+  } catch (e) { show('error', netError(e)); beep(false); }
+  finally { busy = false; }
+}
+const scanNow = () => new Promise(res => { const { c, quad } = cropCanvas(1600); c.toBlob(b => res(send(b, quad)), 'image/jpeg', .92); });
+
+// Auto-Auslöser: Bild ändert sich -> wird ruhig -> scannen; erst nach neuer Änderung wieder
+const tiny = document.createElement('canvas'); tiny.width = 24; tiny.height = 33;
+const tctx = tiny.getContext('2d', { willReadFrequently: true });
+// resync: Rahmen/Zoom geändert -> das nächste ruhige Bild wird neue Basis, die liegende Karte nicht nochmal gescannt
+// armed: erst nach echter Bewegung (Hand/neue Karte) wieder auslösen – Lichtflackern auf derselben Karte ergab ~0.2 Änderung
+let prev = null, lastSent = null, still = 0, emptySig = null, retried = false, resync = false, armed = true;
+function frameSig() {
+  tctx.drawImage(cropCanvas(200).c, 0, 0, 24, 33);
+  const d = tctx.getImageData(0, 0, 24, 33).data, out = new Float32Array(24 * 33);
+  let mean = 0, sd = 0;
+  for (let i = 0; i < out.length; i++) { out[i] = (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3; mean += out[i]; }
+  mean /= out.length;
+  for (let i = 0; i < out.length; i++) sd += (out[i] - mean) ** 2;
+  sd = Math.sqrt(sd / out.length) + 4; // +4: leeres, dunkles Fach -> Rauschen nicht hochverstärken
+  // Normiert auf Helligkeit/Kontrast: im dunklen Fach sind Unterschiede sonst zu klein für feste Schwellen
+  for (let i = 0; i < out.length; i++) out[i] = (out[i] - mean) / sd;
+  return out;
+}
+const diff = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return s / a.length; };
+setInterval(() => {
+  draw();
+  if (!v.videoWidth || calibrating || busy || !autoOn) { still = 0; return; }
+  const sig = frameSig(), move = prev ? diff(sig, prev) : 9, change = lastSent ? diff(sig, lastSent) : 9;
+  // shortcut: Schwellen aus echten Scans (gleiche Karte ~0.06, andere Karte ~0.2) – mit den Werten im Einstellungs-Blatt nachjustieren
+  still = move < 0.1 ? still + 1 : 0;
+  if (move > 0.5) armed = true;
+  prev = sig;
+  $('status2').textContent = `${t('Bewegung', 'Motion')} ${move.toFixed(2)} · ${t('Änderung', 'Change')} ${change.toFixed(2)}`;
+  const notEmpty = !emptySig || diff(sig, emptySig) > 0.15; // leeres Fach wiedererkannt: nichts senden
+  if (still === 4 && resync) { lastSent = sig; resync = false; }
+  else if (still === 4 && armed && change > 0.15 && notEmpty) { lastSent = sig; armed = false; scanNow(); }
+}, 150);
+
+function setAuto(on) {
+  autoOn = on; $('auto').setAttribute('aria-pressed', on); store('autoscan', on ? '1' : '0');
+  if ($('result').dataset.state === 'idle' || $('result').dataset.state === 'watching')
+    show(on ? 'watching' : 'idle', on ? t('Schieb eine Karte ein', 'Insert a card') : t('Auto-Scan aus', 'Auto scan off'), on ? '' : t('Tippe auf „Jetzt scannen“.', 'Tap “Scan now”.'));
+}
+$('auto').onclick = () => setAuto(!autoOn);
+
+// Einstellungs-Blatt
+function setMenu(open) {
+  $('setup').classList.toggle('open', open); $('scrim').classList.toggle('open', open);
+  $('setup').inert = !open; $('menuBtn').setAttribute('aria-expanded', open);
+}
+$('menuBtn').onclick = () => setMenu(true);
+$('menuClose').onclick = $('scrim').onclick = () => setMenu(false);
+
+// Rahmen von Hand: nächste Ecke ziehen, „Karte drehen“ = andere Ecke ist oben links
+function setCalib(on) {
+  calibrating = on; document.body.classList.toggle('calib', on);
+  if (on) setMenu(false); else { saveGuide(); resync = true; }
+}
+$('calib').onclick = () => setCalib(true);
+$('calibDone').onclick = () => setCalib(false);
+
+// Rahmen finden: ganzes Kamerabild an den PC, der findet die Karte und gibt die Ecken zurück; bei kleiner Karte Zoom nachregeln
+async function autoCalibrate(zoomRetry) {
+  if (!v.videoWidth) return;
+  setMenu(false);
+  if (calibrating) setCalib(false); // Feld schließen, damit die Meldungen sichtbar sind
+  show('sending', t('Suche die Karte …', 'Looking for the card …'));
+  const sc = Math.min(1, 1600 / Math.max(v.videoWidth, v.videoHeight));
+  const c = document.createElement('canvas'); c.width = Math.round(v.videoWidth * sc); c.height = Math.round(v.videoHeight * sc);
+  c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .9));
+  try {
+    const r = await fetch('/api/calibrate', { method: 'POST', headers: { 'X-Token': token, 'X-Page': PAGE_V, 'Content-Type': 'image/jpeg' }, body: blob });
+    if (r.status === 403) { location.reload(); return; }
+    if (!r.ok) throw new Error(r.status === 503 ? t('Der PC startet die Erkennung noch. Versuch es gleich nochmal.', 'The PC is still loading. Try again in a moment.') : t(`Der PC meldet einen Fehler (${r.status}).`, `The PC reports an error (${r.status}).`));
+    const d = await r.json();
+    if (!d.found) { show('empty', t('Keine Karte gefunden', 'No card found'), t('Leg eine Karte ein und tippe in den Einstellungen auf „Rahmen finden“.', 'Insert a card and tap “Find frame” in the settings.')); return; }
+    g.c = d.quad; g.k = 0; saveGuide(); resync = true; emptySig = null;
+    const caps = track.getCapabilities?.() || {};
+    // fill = knappere Achse (Breite oder Höhe); nur nachzoomen, wenn die Karte wirklich klein ist, und Rand lassen
+    if (zoomRetry && d.fill < .5 && caps.zoom) {
+      const cur = track.getSettings().zoom || 1, next = Math.min(caps.zoom.max, 3, cur * .75 / d.fill);
+      if (next > cur * 1.1) { await track.applyConstraints({ advanced: [{ zoom: next }] }); $('zoom').value = next; store('zoom', next); await new Promise(r => setTimeout(r, 800)); return autoCalibrate(false); }
+    }
+    show('ok', t('Rahmen passt', 'Frame is set'), t('Gefunden: ', 'Found: ') + (d.card || t('Karte', 'card')));
+  } catch (e) { show('error', netError(e)); }
+}
+$('autoCal').onclick = $('autoTop').onclick = () => autoCalibrate(true);
+let undoG = null;
+$('reset').onclick = () => { undoG = JSON.parse(JSON.stringify(g)); g = defQuad(); saveGuide(); $('undo').disabled = false; };
+$('undo').onclick = () => { if (undoG) { g = undoG; undoG = null; saveGuide(); $('undo').disabled = true; } };
+$('rot').onclick = () => { g.k = (g.k + 1) % 4; saveGuide(); };
+function toVideo(e) { // Finger (Bildschirm) -> Videobild-Anteile, auch bei gedrehter Oberfläche
+  const r = ov.getBoundingClientRect(), a = -uiRot * Math.PI / 180;
+  const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+  const lx = ov.clientWidth / 2 + dx * Math.cos(a) - dy * Math.sin(a), ly = ov.clientHeight / 2 + dx * Math.sin(a) + dy * Math.cos(a);
+  const m = viewMap();
+  return [Math.min(1, Math.max(0, (lx - m.ox) / m.s / v.videoWidth)), Math.min(1, Math.max(0, (ly - m.oy) / m.s / v.videoHeight))];
+}
+let drag = null;
+ov.onpointerdown = e => {
+  if (!calibrating || !v.videoWidth) return;
+  const [x, y] = toVideo(e), ar = v.videoWidth / v.videoHeight;
+  const i = g.c.reduce((best, [cx, cy], i) => Math.hypot((cx - x) * ar, cy - y) < Math.hypot((g.c[best][0] - x) * ar, g.c[best][1] - y) ? i : best, 0);
+  // Abstand merken: Ecke bewegt sich relativ, der Finger muss nicht auf ihr liegen und verdeckt sie nicht
+  drag = { i, ox: g.c[i][0] - x, oy: g.c[i][1] - y };
+  ov.setPointerCapture(e.pointerId);
+};
+ov.onpointermove = e => { if (!drag) return; const [x, y] = toVideo(e);
+  g.c[drag.i] = [Math.min(1, Math.max(0, x + drag.ox)), Math.min(1, Math.max(0, y + drag.oy))]; };
+$('uirot').onclick = () => { uiRot = (uiRot + 90) % 360; store('uirot', uiRot); applyUiRot(); };
+ov.onpointerup = ov.onpointercancel = () => { drag = null; saveGuide(); };
+$('now').onclick = () => { if (!busy) scanNow(); };
+
+const CAM_ERR = { NotAllowedError: t('Kamera nicht erlaubt. iPhone: aA › Website-Einstellungen › Kamera › Erlauben. Android: Symbol links neben der Adresse › Berechtigungen › Kamera.', 'Camera not allowed. iPhone: aA › Website Settings › Camera › Allow. Android: icon left of the address › Permissions › Camera.'),
+  NotFoundError: t('Keine passende Kamera gefunden.', 'No suitable camera found.'), OverconstrainedError: t('Keine passende Kamera gefunden.', 'No suitable camera found.') };
+$('go').onclick = async () => {
+  actx = new (window.AudioContext || window.webkitAudioContext)(); // iOS: Ton nur nach Antippen
+  if (!navigator.mediaDevices?.getUserMedia) { $('fallbackWrap').classList.remove('hidden'); $('startHint').textContent = t('Live-Bild geht hier nicht. Mach stattdessen ein Foto.', 'Live view does not work here. Take a photo instead.'); return; }
+  try {
+    await startCam(); await listCams();
+    setAuto(autoOn);
+    setTimeout(() => autoCalibrate(true), 900); // bei jedem Start Karte suchen; liegt keine im Fach, bleibt die alte Einstellung
+    $('start').classList.add('hidden');
+    keepAwake();
+  } catch (e) { $('startHint').textContent = CAM_ERR[e.name] || t(`Die Kamera startet nicht (${e.name}).`, `The camera does not start (${e.name}).`); $('fallbackWrap').classList.remove('hidden'); }
+};
+$('fallback').onchange = e => { const f = e.target.files[0]; if (f) { $('start').classList.add('hidden'); send(f); } };
+</script>
+</body>
+</html>

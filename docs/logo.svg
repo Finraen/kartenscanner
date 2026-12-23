@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <title>Kartenscanner</title>
+  <rect width="128" height="128" rx="28" fill="#161a35"/>
+  <!-- Karte -->
+  <rect x="34" y="22" width="60" height="84" rx="7" fill="#262c58" stroke="#eef0ff" stroke-width="4"/>
+  <!-- Pixel wie in der App-Kopfleiste -->
+  <rect x="45" y="36" width="10" height="10" rx="2" fill="#ff5a3c"/>
+  <rect x="59" y="36" width="10" height="10" rx="2" fill="#ffd23d"/>
+  <rect x="73" y="36" width="10" height="10" rx="2" fill="#2fd6c3"/>
+  <rect x="45" y="50" width="10" height="10" rx="2" fill="#2fd6c3"/>
+  <rect x="59" y="50" width="10" height="10" rx="2" fill="#ff5a3c"/>
+  <rect x="73" y="50" width="10" height="10" rx="2" fill="#ffd23d"/>
+  <rect x="45" y="70" width="38" height="5" rx="2.5" fill="#eef0ff" opacity=".55"/>
+  <rect x="45" y="80" width="26" height="5" rx="2.5" fill="#eef0ff" opacity=".35"/>
+  <!-- Scanlinie -->
+  <rect x="20" y="62" width="88" height="4" rx="2" fill="#2fd6c3"/>
+  <rect x="20" y="58" width="88" height="12" rx="6" fill="#2fd6c3" opacity=".18"/>
+  <!-- Sucherecken -->
+  <path d="M14 34V18a4 4 0 0 1 4-4h16M94 14h16a4 4 0 0 1 4 4v16M114 94v16a4 4 0 0 1-4 4H94M34 114H18a4 4 0 0 1-4-4V94" fill="none" stroke="#ffd23d" stroke-width="6" stroke-linecap="round"/>
+</svg>

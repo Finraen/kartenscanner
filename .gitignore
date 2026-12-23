@@ -1,0 +1,31 @@
+# Eigene Daten und große Kartendaten – gehören nie ins Repo
+# (Sammlung, Scans, Handy-Schlüssel token.txt, Zertifikate, Kartenbilder, Index)
+data/
+
+# Build-Ergebnisse
+build/
+dist/
+release/
+app/static/dist/
+
+# Umgebungen
+.venv/
+app/web/node_modules/
+__pycache__/
+*.pyc
+
+# Arbeitsdateien
+.oil-ui/
+*.log
+
+# Fremdes 3D-Modell (MakerWorld) und davon abgeleitete erste Handyplatte: nicht weitergeben
+hardware/ScryScanner_original.3mf
+hardware/plate_iphone17pro.py
+hardware/platte_iphone17pro.*
+hardware/platte_vorschau.png
+
+# Arbeitsdateien vom Werbevideo (Ergebnis liegt in docs/)
+brag-output/
+
+# Eigene Sicherungen
+archiv/

@@ -1,0 +1,23 @@
+# App (Python 3.14, Windows)
+fastapi==0.165.0
+uvicorn==0.55.0
+pydantic==2.14.4
+requests==2.34.2
+numpy==2.5.5
+opencv-python-headless==5.1.0.95
+onnxruntime-directml==1.24.4
+rapidocr-onnxruntime==1.2.3
+RapidFuzz==3.14.6
+qrcode==8.2
+cryptography==50.0.2
+pywebview==6.2.1
+pythonnet==3.2.1
+
+# EXE bauen
+pyinstaller==6.22.3
+
+# Nur für hardware/scanner_v2.py (3D-Modell)
+trimesh==5.2.2
+shapely==2.2.0
+manifold3d==3.5.5
+matplotlib==3.11.2

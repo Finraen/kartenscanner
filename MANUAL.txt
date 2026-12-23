@@ -1,0 +1,68 @@
+KARTENSCANNER – getting started
+===============================
+
+(Deutsche Anleitung: LIESMICH.txt)
+
+Kartenscanner recognizes Magic and Digimon cards through your phone camera and
+manages your collection and decks on your PC. Everything runs on your own PC,
+there is no account and no cloud.
+
+What you need
+-------------
+- Windows 10 or 11 (64-bit)
+- a phone with a camera (iPhone or Android) on the same Wi-Fi as the PC
+- a holder that keeps the phone level above the card with the camera facing
+  down, about 15 to 20 cm high. Any holder will do.
+
+Setup
+-----
+1. Extract the whole ZIP, for example to "Documents\Kartenscanner".
+   Do not start the app from inside the ZIP.
+2. Open Kartenscanner.exe.
+   - Windows SmartScreen ("Windows protected your PC"): click "More info" and
+     then "Run anyway". This appears because the EXE has no paid signature.
+   - If Windows Firewall asks for access, choose "Allow" (private networks are
+     enough). Otherwise your phone cannot connect.
+3. The app uses German on a German Windows and English everywhere else. To
+   change it, click the sliders at the top right.
+4. Only Magic is switched on at first. If you also collect Digimon, click the
+   sliders at the top right and choose "Both" or "Digimon only". The app then
+   loads the Digimon card list from DigimonCard.io once (this takes a few
+   seconds and the PC must be online).
+5. Open "Scan" and scan the QR code with your phone camera.
+   - iPhone shows "This Connection Is Not Private": tap "Show Details" and
+     then "visit this website". This is fine here, the connection only runs
+     between your phone and your PC.
+   - Android (Chrome) warns as well: tap "Advanced" and then "Proceed to ...".
+   - Allow the camera.
+   - Tip: choose "Add to Home Screen" in the share menu, then the scan page
+     opens like an app from now on.
+6. Put the phone in the holder, place a card below it and tap "Find frame"
+   once in the settings of the phone page.
+   From then on the phone scans every new card automatically.
+
+Good to know
+------------
+- The app recognizes German and English cards.
+- Prices come from Cardmarket and are in euros. The app loads them at the first
+  start and card images when it shows them. This can take a few seconds, after
+  that they are saved.
+- Your collection is stored in data\sammlung.db. At every start the app makes
+  a backup in data\backups (the last 10 are kept).
+- To update: extract the new version to a new folder and copy these files from
+  the old data folder to the new data folder: sammlung.db, settings.json,
+  token.txt and the backups folder.
+  Your collection, settings and phone pairing are then back.
+- If something goes wrong, data\app.log usually says why (in German).
+
+License and rights
+------------------
+Kartenscanner: Copyright (c) 2026 Finraen, MIT License (LICENSE.txt).
+Bundled software, models and fonts: LICENSES-THIRD-PARTY.txt.
+Magic: The Gathering belongs to Wizards of the Coast, the Digimon Card Game
+belongs to Bandai. Card data from Scryfall (scryfall.com) and DigimonCard.io
+(digimoncard.io/api-documentation), prices from Cardmarket.
+
+Kartenscanner is unofficial Fan Content permitted under the Fan Content
+Policy. Not approved/endorsed by Wizards. Portions of the materials used are
+property of Wizards of the Coast. (c)Wizards of the Coast LLC.
