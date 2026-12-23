@@ -27,5 +27,8 @@ hardware/platte_vorschau.png
 # Arbeitsdateien vom Werbevideo (Ergebnis liegt in docs/)
 brag-output/
 
+# Wissensgraph von graphify (enthält lokale Pfade)
+graphify-out/
+
 # Eigene Sicherungen
 archiv/

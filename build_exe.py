@@ -24,6 +24,12 @@ PyInstaller.__main__.run([
     "--onedir", "--noconsole", "--noconfirm", "--clean",
     "--icon", str(ROOT / "app" / "icon.ico"),
     "--paths", str(ROOT / "app"),
+    "--paths", str(ROOT / "hardware"),
+    "--hidden-import", "scanner_v2",  # Halterung für andere Handys, wird erst bei Bedarf geladen
+    "--collect-submodules", "trimesh",
+    "--collect-data", "trimesh",
+    "--hidden-import", "manifold3d",
+    "--exclude-module", "matplotlib",  # nur für die Vorschaubilder beim Entwickeln
     "--add-data", f"{ROOT / 'app' / 'static'};static",
     "--collect-all", "rapidocr_onnxruntime",
     "--collect-all", "onnxruntime",

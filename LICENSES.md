@@ -14,6 +14,7 @@ This covers everything made for this project: source code, interface, logo, text
 | Digimon Card Game (cards, images, texts, names) | Bandai and the respective rights holders | No general permission found. The download contains none of it as images or lists, see below. |
 | Magic card data and image requests | [Scryfall](https://scryfall.com) | [API terms](https://scryfall.com/docs/api) |
 | Digimon card data and image requests | [DigimonCard.io](https://digimoncard.io) | [API documentation](https://digimoncard.io/api-documentation) |
+| Deck lists by link | [Archidekt](https://archidekt.com) | single request on click |
 | Prices | [Cardmarket](https://www.cardmarket.com) | public price guide |
 
 > Kartenscanner is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.
@@ -35,7 +36,8 @@ The full license texts are in `LICENSES-THIRD-PARTY.txt` in the release ZIP. `bu
 | RapidOCR with PP-OCR models from PaddleOCR | Text recognition | Apache-2.0 |
 | OpenCV | Finding the card in the photo | Apache-2.0, contains FFmpeg (LGPL-2.1) |
 | NumPy, SciPy | Math | BSD-3-Clause |
-| Shapely | Helper package for text recognition | BSD-3-Clause, contains GEOS (LGPL-2.1) |
+| Shapely | Helper package for text recognition and the holder | BSD-3-Clause, contains GEOS (LGPL-2.1) |
+| trimesh, manifold3d | Calculating the holder for other phones | MIT, Apache-2.0 |
 | Pillow | Images | MIT-CMU |
 | RapidFuzz | Comparing names | MIT |
 | cryptography | Certificate for the phone connection | Apache-2.0 or BSD-3-Clause |

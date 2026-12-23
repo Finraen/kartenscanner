@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kartenscanner</title>
+<meta name="theme-color" content="#161a35">
+<link rel="apple-touch-icon" href="/static/icon-180.png">
+<style>
+  /* Sammlung und Decks am Handy, nur zum Ansehen. Gleicher Look wie die Scan-Seite */
+  @font-face { font-family:"Nunito"; font-weight:400; src:url(/static/fonts/nunito-400.woff2) format("woff2"); }
+  @font-face { font-family:"Nunito"; font-weight:600; src:url(/static/fonts/nunito-600.woff2) format("woff2"); }
+  @font-face { font-family:"Righteous"; font-weight:400; src:url(/static/fonts/righteous-400.woff2) format("woff2"); }
+  @font-face { font-family:"VT323"; font-weight:400; src:url(/static/fonts/vt323-400.woff2) format("woff2"); }
+  :root { --bg:#161a35; --page:#262c58; --page-deep:#141833; --fg:#eef0ff; --dim:#b2b7da; --acc:#ffd23d; --cyan:#2fd6c3; --cyan-deep:#168f82; --screen:#07081a; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  [hidden] { display:none !important; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:400 16px/1.4 Nunito,system-ui,sans-serif; padding-bottom:max(24px,env(safe-area-inset-bottom)); }
+  header { position:sticky; top:0; z-index:2; display:grid; gap:12px; padding:max(14px,env(safe-area-inset-top)) 16px 12px; background:#161a35f5; }
+  .row { display:flex; align-items:center; gap:10px; }
+  h1 { margin:0; flex:1; min-width:0; font:400 23px/1.2 Righteous,Nunito,sans-serif; overflow-wrap:anywhere; }
+  button, .btn { display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:0 14px; border:0; border-radius:12px; background:var(--page); color:var(--fg); font:600 15px/1.1 Nunito,sans-serif; text-decoration:none; box-shadow:0 3px 0 var(--page-deep); }
+  .tabs button { flex:1; } button[aria-pressed="true"] { background:var(--cyan); color:#04211d; box-shadow:0 3px 0 var(--cyan-deep); }
+  input { width:100%; min-height:44px; padding:0 14px; border:0; border-radius:12px; background:var(--screen); color:var(--fg); font:400 16px Nunito,sans-serif; }
+  main { padding:4px 16px; } .sum { margin:4px 0 14px; font:400 21px/1.2 VT323,monospace; color:var(--dim); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(100px,1fr)); gap:14px 12px; }
+  .pic { position:relative; aspect-ratio:63/88; border-radius:8px; overflow:hidden; background:var(--page); }
+  .pic img { width:100%; height:100%; object-fit:cover; display:block; } .miss .pic img { filter:grayscale(1) brightness(.5); }
+  .n { position:absolute; left:5px; bottom:5px; padding:2px 6px; border-radius:5px; background:var(--screen); color:var(--acc); font:400 19px/1 VT323,monospace; }
+  .cap { margin-top:5px; font-size:13px; line-height:1.3; overflow-wrap:break-word; } .cap small { display:block; color:var(--dim); font-size:12px; }
+  .deck { width:100%; justify-content:space-between; min-height:60px; margin-bottom:12px; text-align:left; gap:12px; } .deck span:last-child { color:var(--dim); font-weight:400; white-space:nowrap; }
+  h1:focus { outline:none; } :focus-visible { outline:3px solid var(--fg); outline-offset:2px; }
+  ::placeholder { color:var(--dim); opacity:1; }
+  input { box-shadow:inset 0 0 0 1px rgba(238,240,255,.45); }
+  .empty { padding:40px 12px; text-align:center; color:var(--dim); }
+</style>
+</head>
+<body>
+<header>
+  <div class="row"><h1 id="title" tabindex="-1"></h1><button id="up" hidden></button><a class="btn" id="scan"></a></div>
+  <nav class="row tabs" id="games"></nav>
+  <nav class="row tabs" id="parts"></nav>
+  <input id="q" type="search">
+</header>
+<div id="say" role="status" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></div>
+<main id="main"></main>
+<script>
+const token = new URLSearchParams(location.search).get('t'), $ = id => document.getElementById(id);
+const EN = document.documentElement.lang === 'en', t = (de, en) => EN ? en : de;
+const eur = new Intl.NumberFormat(EN ? 'en-GB' : 'de-DE', { style: 'currency', currency: 'EUR' });
+let data, game, part = 'cards', deck = null, shownN = 90;
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
+const label = c => !EN && c.de ? c.de : c.name;
+const nCards = n => `${n} ${n === 1 ? t('Karte', 'card') : t('Karten', 'cards')}`;
+
+function tile(c, qty, info, missing) {
+  const d = el('div', missing ? 'miss' : ''), p = el('div', 'pic');
+  if (c.img) { const i = el('img'); i.loading = 'lazy'; i.alt = ''; i.src = `/img/${encodeURIComponent(c.img)}.jpg?t=${encodeURIComponent(token)}`; p.append(i); }
+  p.append(el('span', 'n', qty)); const cap = el('div', 'cap', label(c)); if (info) cap.append(el('small', '', info)); d.append(p, cap); return d;
+}
+function toggles(box, list, value, pick) {
+  const same = [...box.children].map(b => b.dataset.v).join() === list.map(l => l[0]).join();
+  if (same && list.length) { [...box.children].forEach(b => b.setAttribute('aria-pressed', b.dataset.v === value)); return; } // Knopf behält den Fokus
+  box.textContent = ''; box.hidden = list.length < 2; list.forEach(([v, text]) => { const b = el('button', '', text); b.dataset.v = v; b.setAttribute('aria-pressed', v === value); b.onclick = () => pick(v); box.append(b); }); }
+function render() {
+  const g = data[game], words = $('q').value.toLowerCase().split(/\s+/).filter(Boolean), main = $('main');
+  const hit = c => { const s = `${c.name} ${c.de || ''} ${c.number || ''} ${c.place || ''}`.toLowerCase(); return words.every(w => s.includes(w)); };
+  toggles($('games'), Object.keys(data).map(k => [k, k === 'mtg' ? 'Magic' : 'Digimon']), game, v => { game = v; deck = null; reset(); });
+  toggles($('parts'), deck ? [] : [['cards', t('Sammlung', 'Collection')], ['decks', 'Decks']], part, v => { part = v; reset(); });
+  $('title').textContent = deck ? deck.name : t('Meine Karten', 'My cards'); $('up').hidden = !deck; main.textContent = '';
+  if (part === 'decks' && !deck) {
+    g.decks.filter(d => words.every(w => d.name.toLowerCase().includes(w))).forEach(d => { const b = el('button', 'deck'); b.append(el('span', '', d.name), el('span', '', `${d.owned}/${d.total}`)); b.onclick = () => { deck = d; $('q').value = ''; reset(); $('title').focus(); }; main.append(b); });
+    if (!g.decks.length) main.append(el('p', 'empty', t('Noch keine Decks', 'No decks yet')));
+    return;
+  }
+  const list = (deck ? deck.cards : g.cards).filter(hit);
+  main.append(el('div', 'sum', deck ? `${deck.owned} ${t('von', 'of')} ${nCards(deck.total)}` : words.length ? nCards(list.reduce((s, c) => s + c.n, 0)) : `${nCards(g.total)}, ${eur.format(g.value)}`));
+  $('say').textContent = words.length ? list.length ? main.textContent : t('Keine Karte gefunden', 'No card found') : '';
+  const grid = el('div', 'grid');
+  list.slice(0, shownN).forEach(c => grid.append(deck ? tile(c, `${Math.min(c.have, c.n)}/${c.n}`, c.price ? eur.format(c.price) : '', !c.have)
+    : tile(c, `${c.n}×`, [c.price ? eur.format(c.price) : '', c.place, c.decks.join(', ')].filter(Boolean).join(', '))));
+  main.append(grid);
+  if (list.length > shownN) { const more = el('button', 'deck', t(`Weitere ${list.length - shownN} zeigen`, `Show ${list.length - shownN} more`)); more.style.marginTop = '16px'; more.style.justifyContent = 'center'; more.onclick = () => { const at = shownN; shownN += 180; render(); const n = document.querySelectorAll('.grid > div')[at]; if (n) { n.tabIndex = -1; n.focus({ preventScroll: true }); } }; main.append(more); }
+  if (!list.length) main.append(el('p', 'empty', t('Keine Karte gefunden', 'No card found')));
+}
+const reset = () => { shownN = 90; scrollTo(0, 0); render(); };
+$('scan').textContent = t('Scannen', 'Scan'); $('scan').href = '/scan?t=' + encodeURIComponent(token);
+$('up').textContent = t('Alle Decks', 'All decks'); $('up').onclick = () => { deck = null; reset(); $('title').focus(); };
+$('games').setAttribute('aria-label', t('Spiel', 'Game')); $('parts').setAttribute('aria-label', t('Ansicht', 'View'));
+$('q').placeholder = t('Suchen', 'Search'); $('q').setAttribute('aria-label', t('Suchen', 'Search')); $('q').oninput = reset;
+fetch('/api/view', { headers: { 'X-Token': token } }).then(r => { if (!r.ok) throw r; return r.json(); }).then(d => { data = d; game = Object.keys(d)[0]; render(); })
+  .catch(() => { $('title').textContent = 'Kartenscanner'; const why = t('Der PC antwortet nicht. Läuft das Programm, und ist das Handy im selben WLAN?', 'The PC does not answer. Is the program running, and is the phone on the same Wi-Fi?'); $('main').append(el('p', 'empty', why)); $('say').textContent = why; });
+</script>
+</body>
+</html>

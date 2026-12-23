@@ -9,6 +9,7 @@
 @font-face { font-family: "VT323"; font-weight: 400; font-display: swap; src: url(./fonts/vt323-400.woff2) format("woff2"); }
 
 :root {
+  color-scheme: dark;
   /* Nachtblau statt Schwarz */
   --bg: #161a35;
   --bg-2: #1b2042;
@@ -20,9 +21,10 @@
   --screen-edge: #0d0f26;
   --line: rgba(238, 240, 255, .10);
   --line-2: rgba(238, 240, 255, .20);
+  --edge: rgba(238, 240, 255, .45); /* Rand von Feldern, 3:1 zum Grund */
   --ink: #eef0ff;
   --ink-2: #b2b7da;
-  --ink-3: #8a90bb;
+  --ink-3: #a4aad2;
   /* Signal: Automaten-Gelb für die Hauptaktion, Pink für den zweiten Knopf, Türkis für Bildschirmtext */
   --yel: #ffd23d;
   --yel-deep: #b08a00;
@@ -45,13 +47,16 @@
   --r-sm: 6px; --r-ctl: 10px; --r-card: 14px; --r-panel: 24px;
 }
 
-* { box-sizing: border-box; }
-html, body { margin: 0; overflow-x: clip; height: 100%; }
+* { box-sizing: border-box; scrollbar-color: var(--cab-3) transparent; }
+html, body { margin: 0; height: 100%; }
 body { background: var(--bg); color: var(--ink); font: 400 15px/1.45 var(--ui); -webkit-font-smoothing: antialiased; }
 h1, h2, h3, .head { font-family: var(--head); font-weight: 400; letter-spacing: .01em; }
 #root { height: 100%; }
-button, input, textarea { font: inherit; color: inherit; }
+button, input, textarea, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
+::selection { background: var(--yel); color: var(--yel-ink); }
+input, textarea { caret-color: var(--yel); }
+h1:focus { outline: none; }
 :focus-visible { outline: 2px solid var(--yel); outline-offset: 2px; transition: none; }
 .px-font { font-family: var(--pixel); }
 .num { font-variant-numeric: tabular-nums; }

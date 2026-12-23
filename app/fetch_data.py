@@ -9,26 +9,36 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import requests
 import digimon
+import edition
+import safe
+from decktools import FORMATS
+from version import VERSION
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 IMG = DATA / "img"
 S = requests.Session()
-S.headers.update({"User-Agent": "KartenscannerPhase0/0.1", "Accept": "application/json;q=0.9,*/*;q=0.8"})
+S.headers.update({"User-Agent": f"Kartenscanner/{VERSION}", "Accept": "application/json;q=0.9,*/*;q=0.8"})
 SKIP_LAYOUTS = {"token", "double_faced_token", "emblem", "art_series", "vanguard", "scheme", "planar"}
 
 
 def bulk_uri(kind):
-    for d in S.get("https://api.scryfall.com/bulk-data", timeout=30).json()["data"]:
+    for d in safe.load_json("https://api.scryfall.com/bulk-data", 1_000_000, S, timeout=30)["data"]:
         if d["type"] == kind:
             return d["jsonl_download_uri"]
     raise RuntimeError(kind)
 
 
-def stream_jsonl_gz(url):
-    with S.get(url, stream=True, timeout=120) as r:
+def stream_jsonl_gz(url, limit=8_000_000_000):
+    with S.get(safe.scryfall(url), stream=True, timeout=120, allow_redirects=False) as r:
         r.raise_for_status()
+        if r.status_code != 200:  # Weiterleitung: nicht folgen, aber auch nicht als leere Liste durchgehen lassen
+            raise requests.RequestException(f"Unerwartete Antwort {r.status_code}")
         r.raw.decode_content = False
-        for line in io.TextIOWrapper(gzip.GzipFile(fileobj=r.raw), encoding="utf-8"):
+        text = io.TextIOWrapper(gzip.GzipFile(fileobj=r.raw), encoding="utf-8")
+        while line := text.readline(5_000_000):  # eine Karte je Zeile; die Grenze hält eine gestörte Datei auf
+            limit -= len(line)
+            if limit < 0:
+                raise requests.RequestException("Antwort zu groß")
             if line.strip():
                 yield json.loads(line)
 
@@ -37,13 +47,8 @@ def meta():
     DATA.mkdir(exist_ok=True)
     mtg = []
     for c in stream_jsonl_gz(bulk_uri("unique_artwork")):
-        if c.get("layout") in SKIP_LAYOUTS or "paper" not in c.get("games", []):
-            continue
-        uris = c.get("image_uris") or (c.get("card_faces") or [{}])[0].get("image_uris")
-        if not uris:
-            continue
-        mtg.append({"id": "mtg:" + c["id"], "game": "mtg", "oracle_id": c.get("oracle_id") or c["card_faces"][0].get("oracle_id"),
-                    "name": c["name"].split(" // ")[0], "set": c["set"], "img": uris["normal"], **mtg_extras(c)})
+        if row := card_row(c):
+            mtg.append(row)
     print("MTG artworks:", len(mtg))
 
     # Deutsche Namen je oracle_id (für OCR-Abgleich und Sprache)
@@ -56,10 +61,54 @@ def meta():
                 de.setdefault(oid, n.split(" // ")[0])
     print("DE-Namen:", len(de))
 
-    (DATA / "cards.json").write_text(json.dumps({"mtg": mtg, "de_names": de}), encoding="utf-8")
+    (DATA / "cards.json").write_text(json.dumps({"mtg": mtg, "de_names": de, "date": time.strftime("%Y-%m-%d")}), encoding="utf-8")
     # Digimon getrennt in data/digimon.json: wird nicht mitgeliefert, die App lädt es beim Empfänger selbst
     digimon.save(digimon.fetch(S))
     print("Digimon:", len(digimon.load()["cards"]))
+
+
+def prints():
+    """Alle Papierdrucke mit Set, Nummer und Cardmarket-Produkt, passend für edition.save (data/prints.json)."""
+    rows, sets = [], {}
+    for c in stream_jsonl_gz(bulk_uri("default_cards")):
+        if card_row(c):
+            rows.append(edition.row(c)); sets[c["set"]] = c["set_name"]
+    print("Drucke:", len(rows))
+    return rows, sets
+
+
+def oracle_id(c):
+    return c.get("oracle_id") or (c.get("card_faces") or [{}])[0].get("oracle_id")
+
+
+def card_row(c):
+    """Eintrag für cards.json; None für Spielsteine, reine Online-Karten und Karten ohne Bild."""
+    uris = c.get("image_uris") or (c.get("card_faces") or [{}])[0].get("image_uris")
+    if c.get("layout") in SKIP_LAYOUTS or "paper" not in c.get("games", []) or not uris:
+        return None
+    return {"id": "mtg:" + c["id"], "game": "mtg", "oracle_id": oracle_id(c), "name": c["name"].split(" // ")[0],
+            "set": c["set"], "img": uris["normal"], **mtg_extras(c)}
+
+
+def faces(c, key):
+    return "\n—\n".join(str(f.get(key) or "").strip() for f in c.get("card_faces") or [c]).strip("—\n ")
+
+
+def detail_row(c):
+    """Eintrag für details.json. legal: ein Buchstabe je Format aus FORMATS (L erlaubt, n nicht dabei, b verboten, r nur einmal)."""
+    f0 = (c.get("card_faces") or [c])[0]
+    pt = f"{f0['power']}/{f0['toughness']}" if f0.get("power") is not None else (f"Loyalität {f0['loyalty']}" if f0.get("loyalty") else "")
+    codes = {"legal": "L", "banned": "b", "restricted": "r"}
+    return {"mana": c.get("mana_cost") or f0.get("mana_cost") or "", "type": c.get("type_line", ""), "text": faces(c, "oracle_text"), "pt": pt,
+            "cmc": int(c.get("cmc") or 0), "ci": "".join(c.get("color_identity") or []),
+            "legal": "".join(codes.get(c.get("legalities", {}).get(f), "n") for f in FORMATS)}
+
+
+def add_german(x, c):
+    """Deutschen Kartentext ergänzen, wenn dieser Druck einen hat."""
+    if text := faces(c, "printed_text"):
+        x["de_type"] = c.get("printed_type_line") or (c.get("card_faces") or [{}])[0].get("printed_type_line") or ""
+        x["de_text"] = text
 
 
 def mtg_extras(c):
@@ -75,45 +124,24 @@ def mtg_extras(c):
 
 def details():
     """Magic-Kartentexte für die Großansicht -> data/details.json (Oracle-Text EN + deutscher Kartentext; Digimon: digimon.py)."""
-    def faces(c, *keys):
-        fs = c.get("card_faces") or [c]
-        return "\n—\n".join(" ".join(str(f.get(k) or "") for k in keys).strip() for f in fs).strip("—\n ")
     mtg, name_of = {}, {}
     for c in stream_jsonl_gz(bulk_uri("oracle_cards")):
         if c.get("layout") in SKIP_LAYOUTS:
             continue
         name = c["name"].split(" // ")[0]
-        f0 = (c.get("card_faces") or [c])[0]
-        pt = f"{f0['power']}/{f0['toughness']}" if f0.get("power") is not None else (f"Loyalität {f0['loyalty']}" if f0.get("loyalty") else "")
-        mtg.setdefault(name, {"mana": c.get("mana_cost") or f0.get("mana_cost") or "", "type": c.get("type_line", ""),
-                              "text": faces(c, "oracle_text"), "pt": pt})
-        name_of[c.get("oracle_id") or f0.get("oracle_id")] = name
+        mtg.setdefault(name, detail_row(c))
+        name_of[oracle_id(c)] = name
     print("MTG-Texte:", len(mtg))
     n_de = 0
     for c in stream_jsonl_gz(bulk_uri("all_cards")):
         if c.get("lang") != "de":
             continue
-        name = name_of.get(c.get("oracle_id") or (c.get("card_faces") or [{}])[0].get("oracle_id"))
+        name = name_of.get(oracle_id(c))
         if name and "de_text" not in mtg[name]:
-            text = faces(c, "printed_text")
-            if text:
-                mtg[name]["de_type"] = (c.get("printed_type_line") or (c.get("card_faces") or [{}])[0].get("printed_type_line") or "")
-                mtg[name]["de_text"] = text
-                n_de += 1
+            add_german(mtg[name], c)
+            n_de += "de_text" in mtg[name]
     print("deutsche Texte:", n_de)
     (DATA / "details.json").write_text(json.dumps({"mtg": mtg}, ensure_ascii=False), encoding="utf-8")
-
-
-def extras():
-    """Ergänzt eine vorhandene cards.json um Farben und Druck-Rang (Magic), ohne alle Sprachen neu zu laden."""
-    data = json.loads((DATA / "cards.json").read_text(encoding="utf-8"))
-    by_id = {}
-    for c in stream_jsonl_gz(bulk_uri("unique_artwork")):
-        by_id["mtg:" + c["id"]] = mtg_extras(c)
-    for m in data["mtg"]:
-        m.update(by_id.get(m["id"], {"colors": [], "rank": 9, "released": ""}))
-    (DATA / "cards.json").write_text(json.dumps(data), encoding="utf-8")
-    print("ergänzt:", sum(1 for m in data["mtg"] if m["id"] in by_id), "MTG")
 
 
 def fetch(card):
@@ -153,4 +181,4 @@ def images(sets):
 
 
 if __name__ == "__main__":
-    {"meta": lambda: meta(), "extras": lambda: extras(), "details": lambda: details(), "images": lambda: images(sys.argv[2] if len(sys.argv) > 2 else "all")}[sys.argv[1]]()
+    {"meta": lambda: meta(), "details": lambda: details(), "prints": lambda: edition.save(*prints()), "images": lambda: images(sys.argv[2] if len(sys.argv) > 2 else "all")}[sys.argv[1]]()

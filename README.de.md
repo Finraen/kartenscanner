@@ -37,13 +37,21 @@ Ein Deck mit 100 Karten ist so in ein paar Minuten drin.
 
 ### Sammlung mit Preisen
 
-Zu jeder Karte steht der Cardmarket-Preis, einmal am Tag aktualisiert (30-Tage-Schnitt). Du kannst suchen, filtern und Karten auch von Hand eintragen.
+Zu jeder Karte steht der Cardmarket-Preis, einmal am Tag aktualisiert (30-Tage-Schnitt). Du kannst suchen, nach Typ, Kosten, Preis und Lagerort filtern und Karten auch von Hand eintragen. Die App merkt sich jeden Tag den Wert und zeigt, was gestiegen oder gefallen ist.
+
+Dazu gibt es eine Wunschliste mit Wunschpreis, eine Liste übriger Karten und einen Abgleich mit Freunden: Jeder speichert seine Tauschdatei, die App zeigt, wer was für den anderen hat. Die Sammlung lässt sich als CSV speichern und einlesen.
 
 ![Sammlung mit Cardmarket-Preisen](docs/sammlung.png)
 
+### Edition und Foil
+
+Bei Magic-Karten liest die App auch Set-Kürzel und Sammlernummer unten auf der Karte und nimmt dann den Preis genau dieses Drucks. In meinem Test mit 124 Scans klappte das bei 94 %. Kann sie die Zeile nicht lesen, bleibt die Edition offen und es zählt der günstigste Druck. Foils erkennt sie am Stern neben dem Set-Kürzel, übersieht ihn aber manchmal. Foil lässt sich am Handy und am PC umschalten, die Edition in der Kartenansicht von Hand wählen.
+
 ### Decks und was noch fehlt
 
-Decklisten aus Moxfield, Archidekt oder digimoncard.io fügst du einfach ein. Du siehst, was du schon hast, was fehlt und was es kostet. Die fehlenden Karten kopierst du mit einem Klick als Liste für Cardmarket. Ein Deck, das schon auf dem Tisch liegt, kannst du auch direkt scannen.
+Decklisten aus Moxfield, Archidekt oder digimoncard.io fügst du einfach als Text ein, bei Archidekt reicht auch der Link. Du siehst, was du schon hast, was fehlt und was es kostet. Die fehlenden Karten kopierst du mit einem Klick als Liste für Cardmarket. Ein Deck, das schon auf dem Tisch liegt, kannst du auch direkt scannen.
+
+Decks kannst du ändern, auf Formatregeln prüfen, auswerten, mit einer Testhand ausprobieren, mit dem Scanner nachzählen und als Bild speichern.
 
 ![Deck mit fehlenden Karten](docs/deck.png)
 
@@ -57,6 +65,10 @@ Decklisten aus Moxfield, Archidekt oder digimoncard.io fügst du einfach ein. Du
     <td>Precon umbauen: welche Karten rein müssen und welche zurück in die Sammlung gehen.</td>
   </tr>
 </table>
+
+### Am Handy
+
+Beim Scannen siehst du Preis und Anzahl, die du schon hast. Teure Karten leuchten und klingen anders. Auf Wunsch zeigt das Handy groß an, auf welchen Stapel eine Karte gehört: nach Farbe, Preis, fehlt in einem Deck oder doppelt. Die letzte Karte nimmst du mit einem Tipp zurück. Sammlung und Decks kannst du am Handy auch ansehen, solange die App am PC läuft und beide im selben WLAN sind.
 
 ### Digimon
 
@@ -80,15 +92,31 @@ Alles Weitere, auch die Zertifikatswarnung am Handy und Updates, steht in der [L
 | Handy | Mit Kamera, im selben WLAN wie der PC. Getestet ist das iPhone. Android mit Chrome sollte genauso gehen, ist aber noch nicht ausprobiert. |
 | Internet | Für Kartenbilder und Preise. Fotos, Sammlung und Decks bleiben auf deinem PC. |
 
+## Datenschutz und Sicherheit
+
+Es gibt kein Konto, kein Tracking und keinen Server von mir. Fotos, Sammlung und Decks bleiben auf deinem PC. Die App lädt nur herunter:
+
+| Von | Was | Wann |
+|---|---|---|
+| Cardmarket | komplette Preisliste | einmal am Tag beim Start, abschaltbar; beim allerersten Start erst nach der Einrichtungshilfe |
+| GitHub | Nummer der neuesten Version | beim Start, gleicher Schalter |
+| Scryfall, DigimonCard.io | Kartenbilder | wenn eine Karte zum ersten Mal angezeigt wird |
+| Scryfall, DigimonCard.io | Kartenlisten | wenn du neue Karten lädst oder Digimon einschaltest |
+| Archidekt | ein Deck | wenn du seinen Link einfügst |
+
+Wie bei jedem Download sehen diese Dienste deine IP-Adresse und den Namen samt Version der App, bei Bildern auch, um welche Karte es geht.
+
+Das Handy braucht den Schlüssel aus dem QR-Code, ohne ihn beantwortet der PC keine Anfrage. Mit ihm kann es scannen und die Sammlung ansehen, sie aber nicht ändern. Alles andere geht nur am PC selbst. Die Verbindung ist verschlüsselt. Scan-Fotos werden nach 60 Tagen gelöscht.
+
 ## Hilfe und Updates
 
-Das hier ist ein Hobbyprojekt, Antworten und Updates können also dauern. Fehler gefunden oder eine Idee? Schreib ein [Issue](../../issues), auf Deutsch oder Englisch. Die Magic-Kartendaten stecken im Download, Karten aus neuen Sets erkennt die App deshalb erst mit einer neuen Version.
+Das hier ist ein Hobbyprojekt, Antworten und Updates können also dauern. Fehler gefunden oder eine Idee? Schreib ein [Issue](../../issues), auf Deutsch oder Englisch. Karten aus neuen Sets lädst du in den Einstellungen mit "Neue Karten laden" nach.
 
 ## Halterung
 
 Das Handy muss waagerecht mit der Kamera nach unten etwa 15 bis 20 cm über der Karte liegen. Dafür taugt jede stabile Halterung.
 
-Wer einen 3D-Drucker hat: In [`hardware/v2`](hardware/v2) liegt eine eigene Halterung für das iPhone 17 Pro. Sie braucht keine Stützen, hat einen Schacht für Karten mit und ohne Hülle, und die Säulen lassen sich im Sockel verstauen. Druckhinweise stehen in [DRUCKEN.md](hardware/v2/DRUCKEN.md).
+Wer einen 3D-Drucker hat: In [`hardware/v2`](hardware/v2) liegt eine eigene Halterung für das iPhone 17 Pro. Sie braucht keine Stützen, hat einen Schacht für Karten mit und ohne Hülle, und die Säulen lassen sich im Sockel verstauen. Für andere Handys misst du in den Einstellungen unter "Halterung für dein Handy" nach und speicherst eine passende Platte. Ausprobiert ist bisher nur das iPhone 17 Pro. Druckhinweise stehen in [DRUCKEN.md](hardware/v2/DRUCKEN.md).
 
 ![3D-Halterung von vorne und hinten](docs/halterung.png)
 
@@ -129,8 +157,12 @@ Das Bildmodell `data/models/dinov2_small.onnx` ist ein ONNX-Export von [DINOv2 V
 | `app/recognize.py` | Erkennung: DINOv2-Bildvergleich, RapidOCR, Kartensuche im Bild |
 | `app/digimon.py` | Digimon-Kartenliste von DigimonCard.io laden und speichern |
 | `app/catalog.py`, `app/prices.py`, `app/db.py` | Katalog und Decklisten, Cardmarket-Preise, SQLite |
+| `app/edition.py`, `app/decktools.py` | Set-Kürzel, Nummer und Foil; Formatregeln, Auswertung und Testhand |
+| `app/transfer.py`, `app/update.py` | CSV- und Tauschdateien; neue Karten laden und Hinweis auf neue Versionen |
+| `app/safe.py` | Grenzen für Downloads sowie Schlüssel und Zertifikate |
 | `app/lang.py`, `app/web/src/i18n.ts` | Sprache: jeder Text steht auf Deutsch und Englisch direkt nebeneinander |
 | `app/static/scan.html` | Handyseite mit Kamera, Rahmen und Auto-Scan |
+| `app/static/view.html` | Sammlung und Decks am Handy ansehen |
 | `app/web/` | PC-Oberfläche (React und Vite) |
 
 ## Lizenz und Rechte

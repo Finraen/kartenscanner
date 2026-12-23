@@ -1,6 +1,6 @@
 """Selbsttest der Erkennung ohne Handy: simulierte Handyfotos aus Index-Bildern + echte deutsche Scryfall-Scans.
 
-python phase0/selftest.py [ANZAHL]
+python app/selftest.py [ANZAHL]
 """
 import json, random, sys, time
 from pathlib import Path

@@ -47,12 +47,23 @@ Good to know
 - Prices come from Cardmarket and are in euros. The app loads them at the first
   start and card images when it shows them. This can take a few seconds, after
   that they are saved.
+- Magic: if the app can read the set code and number, it uses the price of
+  that printing, otherwise the cheapest one. Tap "Foil" for foil cards.
+- The app sends nothing about you or your collection. It downloads prices and
+  looks for a new version at startup, you can switch that off in the settings.
+  On the very first start it waits until you are through the setup help.
 - Your collection is stored in data\sammlung.db. At every start the app makes
   a backup in data\backups (the last 10 are kept).
-- To update: extract the new version to a new folder and copy these files from
-  the old data folder to the new data folder: sammlung.db, settings.json,
-  token.txt and the backups folder.
-  Your collection, settings and phone pairing are then back.
+  To bring one back: settings, "Restore a backup".
+- Cards from new sets: settings, "Load new cards". This takes a few minutes,
+  the app keeps running.
+- To update: extract the new version to a new folder, start it and choose
+  "Move from an old version" in the settings. Collection, decks and
+  settings are then back, the old folder stays as it is. Pair your phone once
+  more afterwards by scanning the QR code.
+- Lost your phone or showed the QR code to someone? Settings, "Pair the
+  phone again". All old connections are then locked out at once.
+- Trade and CSV files contain only cards, no login data.
 - If something goes wrong, data\app.log usually says why (in German).
 
 License and rights

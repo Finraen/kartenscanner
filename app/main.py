@@ -50,5 +50,8 @@ if __name__ == "__main__":
     if "--no-window" in sys.argv:  # nur Server, z. B. zum Testen im Browser
         print(url, flush=True)
         import threading; threading.Event().wait()
-    webview.create_window("Kartenscanner", url, width=1440, height=900, min_size=(1024, 680), background_color="#161A35")
-    webview.start()
+    webview.settings["ALLOW_DOWNLOADS"] = True  # Export, Deckbild und Halterung: WebView2 fragt nach dem Speicherort
+    window = webview.create_window("Kartenscanner", url, width=1440, height=900, min_size=(1024, 680), background_color="#161A35")
+    server.pick_folder = lambda: (window.create_file_dialog(webview.FileDialog.FOLDER) or [None])[0]
+    # Eigenes Profil statt privatem Modus: Filter, Sortierung und ein angefangenes Nachzählen überleben sonst den Neustart nicht
+    webview.start(private_mode=False, storage_path=str(DATA / "webview"))

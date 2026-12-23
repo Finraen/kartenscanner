@@ -1,7 +1,7 @@
 """Erkennung: Bild-Fingerabdruck (DINOv2, ONNX/DirectML) + OCR (RapidOCR) für Name, Sprache, Digimon-Nummer.
 
-python phase0/recognize.py build        -> Index aus data/img bauen
-python phase0/recognize.py query BILD   -> eine Karte erkennen
+python app/recognize.py build        -> Index aus data/img bauen
+python app/recognize.py query BILD   -> eine Karte erkennen
 """
 import functools, json, re, sys, threading, time, unicodedata
 from pathlib import Path
@@ -9,12 +9,13 @@ import cv2
 import numpy as np
 import onnxruntime as ort
 from rapidfuzz import fuzz, process
+import safe
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 MEAN = np.array([0.485, 0.456, 0.406], np.float32)
 STD = np.array([0.229, 0.224, 0.225], np.float32)
 CARD_W, CARD_H = 488, 680  # Scryfall "normal"; alle Bilder werden darauf normiert
-LEARNED, LEARNED_IDS = DATA / "learned.npy", DATA / "learned_ids.json"  # eigene Fotos als zusätzliche Vorbilder
+VEC = 384  # Zahlen je Bild (DINOv2 small)
 DE_TYPE_WORDS = ("kreatur", "spontanzauber", "hexerei", "verzauberung", "artefakt", "standardland", "legendar")
 # BT1-010, EX10-074, Starter ST14-08; bis 4 Ziffern, weil das Seltenheits-Symbol dahinter oft als 0 gelesen wird („BT9-1090“)
 DCG_NUM = re.compile(r"([A-Z]{1,4}\d{0,2})\s?-\s?(\d{2,4})")
@@ -54,13 +55,42 @@ def embed(sess, cards_bgr):
     return v / np.linalg.norm(v, axis=1, keepdims=True)
 
 
+def imread(path):
+    """Bild oder None. Nicht cv2.imread: das scheitert unter Windows an Umlauten im Ordnernamen."""
+    try:
+        return cv2.imdecode(np.fromfile(path, np.uint8), cv2.IMREAD_COLOR)
+    except (OSError, cv2.error):
+        return None
+
+
+def read_learned(folder):
+    """Gelernte Vorbilder (learned.npy + learned_ids.json) -> (Vektoren, Kennungen). Kaputtes zählt wie nichts gelernt; die Dateien
+    können aus einem anderen Ordner übernommen sein."""
+    try:
+        ids = json.loads((folder / "learned_ids.json").read_text(encoding="utf-8"))
+        v = np.load(folder / "learned.npy", mmap_mode="r")  # mmap: eine erfundene Größe im Dateikopf belegt keinen Speicher
+        if v.ndim == 2 and v.shape[1] == VEC and v.dtype.kind == "f" and isinstance(ids, list) and all(isinstance(i, str) for i in ids):
+            n = min(len(v), len(ids), 100_000)
+            v = np.array(v[:n], np.float32)
+            if np.all(np.abs(np.linalg.norm(v, axis=1) - 1) < .01):  # NaN fällt hier auch durch
+                return v, ids[:n]
+    except (OSError, ValueError, EOFError, RecursionError):
+        pass
+    return np.zeros((0, VEC), np.float32), []
+
+
+def write_learned(folder, vecs, ids):
+    safe.write(folder / "learned.npy", lambda f: np.save(f, vecs.astype(np.float16)))
+    safe.write_json(folder / "learned_ids.json", ids)
+
+
 def build():
     sess = _session()
     files = sorted((DATA / "img").glob("*.jpg"))
     ids, vecs, batch, bids = [], [], [], []
     t = time.time()
     for i, f in enumerate(files, 1):
-        img = cv2.imread(str(f))
+        img = imread(f)
         if img is None:
             continue
         batch.append(img); bids.append(f.stem.replace("_", ":", 1))
@@ -90,6 +120,8 @@ class Recognizer:
         self.ocr = RapidOCR()
         self.vecs = np.load(DATA / "index.npy").astype(np.float32)
         self.ids = json.loads((DATA / "index_ids.json").read_text())
+        n = min(len(self.vecs), len(self.ids))  # nach abgebrochenem Kartendaten-Update kann eine der Dateien länger sein
+        self.vecs, self.ids = self.vecs[:n], self.ids[:n]
         data = json.loads((DATA / "cards.json").read_text(encoding="utf-8"))
         self.cards = {c["id"]: c for c in data["mtg"]}
         self.de = data["de_names"]
@@ -105,10 +137,9 @@ class Recognizer:
         for c in data["mtg"]:
             self.mtg_id.setdefault(c["name"], c["id"])
         # Gelernte Vorbilder (eigene Fotos) werden einfach an den Index gehängt
-        self.learned_ids = json.loads(LEARNED_IDS.read_text()) if LEARNED_IDS.exists() else []
-        if self.learned_ids:
-            self.vecs = np.concatenate([self.vecs, np.load(LEARNED).astype(np.float32)])
-            self.ids = self.ids + self.learned_ids
+        self.learned, self.learned_ids = read_learned(DATA)
+        self.vecs = np.concatenate([self.vecs, self.learned])
+        self.ids = self.ids + self.learned_ids
         self.games = {"mtg"}
         self.set_games(self.games)
 
@@ -136,23 +167,27 @@ class Recognizer:
         self.allow = np.array([i in self.cards and self.cards[i]["game"] in self.games for i in self.ids])
 
     @_locked
+    def embed(self, cards_bgr):
+        return embed(self.sess, cards_bgr)
+
+    @_locked
     def learn(self, card_bgr, game, key, max_per_card=5):
         """Eigenes Foto als zusätzliches Vorbild für eine Karte speichern – hilft bei Hüllen, Licht und Sonderdrucken."""
         cid = f"dcg:{key}" if game == "dcg" else self.mtg_id.get(key)
         if not cid or cid not in self.cards or self.learned_ids.count(cid) >= max_per_card:
             return False
         v = embed(self.sess, [cv2.resize(card_bgr, (CARD_W, CARD_H))]).astype(np.float32)
-        self.vecs = np.concatenate([self.vecs, v])
+        self.vecs, self.learned = np.concatenate([self.vecs, v]), np.concatenate([self.learned, v])
         self.ids.append(cid); self.learned_ids.append(cid)
         self.allow = np.append(self.allow, True)
-        old = np.load(LEARNED) if LEARNED.exists() else np.zeros((0, v.shape[1]), np.float16)
-        np.save(LEARNED, np.concatenate([old, v.astype(np.float16)]))
-        LEARNED_IDS.write_text(json.dumps(self.learned_ids))
+        write_learned(DATA, self.learned, self.learned_ids)
         return True
 
     def _text(self, img):
         res, _ = self.ocr(img)
         return [r[1] for r in res or []]
+
+    text = _locked(_text)  # für edition.py, von außerhalb der Erkennung
 
     def _lines(self, imgs):
         """Nur Texterkennung ohne Textsuche – ~40 ms statt ~0,8 s für eine bekannte Zeile."""
@@ -273,7 +308,7 @@ class Recognizer:
             if k in seen:
                 continue
             seen.add(k)
-            img = cv2.imread(str(DATA / "img" / (c["id"].replace(":", "_") + ".jpg")))
+            img = imread(DATA / "img" / (c["id"].replace(":", "_") + ".jpg"))
             if img is not None:
                 scored.append((_inliers(q, _features(cv2.resize(img, (CARD_W, CARD_H)))), c))
             if len(scored) == 5:

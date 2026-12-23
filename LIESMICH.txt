@@ -48,12 +48,23 @@ Gut zu wissen
 - Beim ersten Start lädt die App die aktuellen Cardmarket-Preise und beim
   Anzeigen die Kartenbilder aus dem Internet. Das kann ein paar Sekunden
   dauern, danach sind sie gespeichert.
+- Magic: Kann die App Set-Kürzel und Nummer lesen, gilt der Preis genau dieses
+  Drucks, sonst der günstigste. Bei Foil-Karten auf "Foil" tippen.
+- Die App verschickt nichts über dich oder deine Sammlung. Beim Start holt sie
+  Preise und sieht nach einer neuen Version, abschaltbar in den Einstellungen.
+  Beim allerersten Start macht sie das erst nach der Einrichtungshilfe.
 - Deine Sammlung liegt in data\sammlung.db. Bei jedem Start legt die App
   eine Sicherung in data\backups an (die letzten 10).
-- Ein Update: neue Version in einen neuen Ordner entpacken und aus dem
-  alten data-Ordner diese Dateien in den neuen data-Ordner kopieren:
-  sammlung.db, settings.json, token.txt und den Ordner backups.
-  Dann sind Sammlung, Einstellungen und Handy-Kopplung wieder da.
+  Zurückholen: Einstellungen, "Sicherung zurückholen".
+- Karten aus neuen Sets: Einstellungen, "Neue Karten laden". Das dauert ein
+  paar Minuten, die App läuft dabei weiter.
+- Ein Update: neue Version in einen neuen Ordner entpacken, starten und in den
+  Einstellungen "Aus alter Version übernehmen" wählen. Sammlung, Decks
+  und Einstellungen sind dann wieder da, der alte Ordner bleibt. Das Handy
+  koppelst du danach einmal neu, mit dem QR-Code.
+- Handy verloren oder den QR-Code jemandem gezeigt? Einstellungen, "Handy neu
+  koppeln". Alle alten Verbindungen sind dann sofort gesperrt.
+- Tausch- und CSV-Dateien enthalten nur Karten, keine Zugangsdaten.
 - Läuft etwas schief, steht der Grund meist in data\app.log.
 
 Lizenz und Rechte

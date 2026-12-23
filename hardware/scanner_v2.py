@@ -13,6 +13,7 @@ das Handy schaut von oben durch die Platte. Neu:
 Koordinaten (mm): Schachtmitte = (0, 0), Hauptlinse genau darüber. x quer, y längs (Säulen hinten bei +y), z hoch.
 """
 from pathlib import Path
+from typing import NamedTuple
 import math
 import numpy as np
 import trimesh
@@ -46,9 +47,28 @@ MAG_AF = 10.5            # achteckige Tasche: Innenkreis 10,5 -> 10er-Magnet pas
 MAG_D = 2.2
 
 # --- Handy (iPhone 17 Pro in WAKCAS-Hülle, von der ersten Platte übernommen – passt laut Nutzer perfekt) ---
-PHONE_L, PHONE_W, PHONE_R = 155.0, 75.5, 4.0
-PLATEAU_TOP, PLATEAU_L, PLATEAU_H = 3.5, 70.0, 46.5
-LENS_X, LENS_Y = 18.0, 23.0
+class Phone(NamedTuple):
+    """Maße mit Hülle, das Handy von hinten gesehen, Kamera oben. Abstände von der linken und oberen Kante."""
+    length: float = 155.0
+    width: float = 75.5
+    lens_left: float = 20.75   # Mitte der Hauptlinse
+    lens_top: float = 26.5
+    bump_left: float = 2.75    # Kamerablock bzw. Ausschnitt der Hülle
+    bump_top: float = 3.5
+    bump_w: float = 70.0
+    bump_h: float = 46.5
+
+    def check(self):
+        ok = (120 <= self.length <= 185 and 60 <= self.width <= 95 and 0 <= self.bump_left and 0 <= self.bump_top
+              and 5 <= self.bump_w <= self.width - self.bump_left and 5 <= self.bump_h <= 75
+              and self.bump_left <= self.lens_left <= self.bump_left + self.bump_w
+              and self.bump_top <= self.lens_top <= self.bump_top + self.bump_h
+              and self.lens_top <= PILLAR_Y - SOCKET_AF / 2 - 3 - CLEAR - RIM_W)  # Handy darf nicht an die Säulen stoßen
+        if not ok:
+            raise ValueError(self)
+
+
+PHONE_R = 4.0
 CLEAR, OPEN_CLEAR = 0.6, 1.5
 SLAB = 3.0               # Plattenboden
 RIM_W, RIM_H = 4.0, 6.0  # Rand ums Handy: führt das Handy und macht die Platte steif
@@ -188,13 +208,12 @@ def pillar():
 
 
 # ---------------- Platte ----------------
-def plate():
+def plate(phone=Phone()):
+    phone.check()
     # Handy liegt Bildschirm oben, Kamera-Ende Richtung Säulen; von oben gesehen ist die Rückseite gespiegelt
-    pr = LENS_X
-    pl, pt = pr - PLATEAU_L, LENS_Y
-    phone_top = pt + PLATEAU_TOP
-    phone_right = pr + (PHONE_W - PLATEAU_L) / 2
-    ph = (phone_right - PHONE_W, phone_top - PHONE_L, phone_right, phone_top)
+    pr, pt = phone.lens_left - phone.bump_left, phone.lens_top - phone.bump_top
+    pl, pb = pr - phone.bump_w, pt - phone.bump_h
+    ph = (phone.lens_left - phone.width, phone.lens_top - phone.length, phone.lens_left, phone.lens_top)
     inner = rrect(ph[0] - CLEAR, ph[1] - CLEAR, ph[2] + CLEAR, ph[3] + CLEAR, PHONE_R + CLEAR)
     outer = rrect(ph[0] - CLEAR - RIM_W, ph[1] - CLEAR - RIM_W, ph[2] + CLEAR + RIM_W, ph[3] + CLEAR + RIM_W, PHONE_R + CLEAR + RIM_W)
     front = ph[1] + PHONE_OVERHANG
@@ -213,10 +232,10 @@ def plate():
     rim = rim.difference(box(-500, -500, 500, ph[1] + 25))
     p = union(p, prism(rim, SLAB - 0.01, SLAB + RIM_H), prism(block, SLAB - 0.01, PLATE_SOCKET + MAG_D + 1.0))
     # Fenster im Plattenboden unter der Handymitte: spart Material, das Handy liegt auf Rand und Stegen
-    window = rrect(ph[0] + 10, front + 8, ph[2] - 10, pt - PLATEAU_H - OPEN_CLEAR - 10, 6)
+    window = rrect(ph[0] + 10, front + 8, ph[2] - 10, pb - OPEN_CLEAR - 10, 6)
     p = minus(p, prism(window, -1, SLAB + 1))
     # Kamera-Öffnung
-    opening = rrect(pl - OPEN_CLEAR, pt - PLATEAU_H - OPEN_CLEAR, pr + OPEN_CLEAR, pt + OPEN_CLEAR, 4.0)
+    opening = rrect(pl - OPEN_CLEAR, pb - OPEN_CLEAR, pr + OPEN_CLEAR, pt + OPEN_CLEAR, 4.0)
     p = minus(p, prism(opening, -1, SLAB + RIM_H + 1))
     for s in (-1, 1):
         cx = s * PILLAR_X

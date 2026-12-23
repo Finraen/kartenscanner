@@ -7,6 +7,7 @@ data/digimon.json. Mitgeliefert wird nur der Bildindex (eigene Zahlenvektoren je
 import json, time
 from pathlib import Path
 import requests
+import safe
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 FILE = DATA / "digimon.json"
@@ -22,16 +23,13 @@ def fetch(session=None):
     """-> {"cards": [...], "details": {Nummer: {...}}, "date": ...} direkt von der API."""
     s = session or requests.Session()
     s.headers.setdefault("User-Agent", "Kartenscanner")
-    names = s.get(f"{API}/getAllCards?{SERIES}", timeout=60, headers={"Accept-Encoding": "gzip"})
-    names.raise_for_status()
-    rows = s.get(f"{API}/search?{SERIES}", timeout=120)
-    rows.raise_for_status()
-    rows = rows.json()
+    names = safe.load_json(f"{API}/getAllCards?{SERIES}", session=s, timeout=60, headers={"Accept-Encoding": "gzip"})
+    rows = safe.load_json(f"{API}/search?{SERIES}", session=s, timeout=120)
     colors = {r["id"]: [x for x in (r.get("color"), r.get("color2")) if x] for r in rows}
     # ACE-Karten heißen bei DigimonCard.io wie die normale Karte, erkennbar sind sie an „Overflow“
     ace = {r["id"] for r in rows if "Overflow" in " ".join(str(r.get(k) or "") for k in ("main_effect", "source_effect", "alt_effect"))}
     cards = []
-    for d in names.json():
+    for d in names:
         n = d["cardnumber"]
         name = d["name"] + (" ACE" if n in ace and not d["name"].endswith(" ACE") else "")
         cards.append({"id": "dcg:" + n, "game": "dcg", "name": name, "number": n, "set": n.split("-")[0],

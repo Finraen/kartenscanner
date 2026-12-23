@@ -1,29 +1,40 @@
 import { useEffect, useState } from "react";
-import { AnimatePresence, motion, MotionConfig } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { api } from "./api";
-import { lang, t } from "./i18n";
+import { t } from "./i18n";
 import { useApp, useRoute } from "./state";
-import { burst, Dialog, EASE, Icon, Tabs } from "./components/ui";
-import type { Game } from "./api";
+import { burst, EASE, Icon, Tabs } from "./components/ui";
 import { DecksView } from "./views/Decks";
 import { DeckView } from "./views/Deck";
 import { CompareView } from "./views/Compare";
 import { CollectionView } from "./views/Collection";
+import { endRecount, RecountView } from "./views/Recount";
 import { ScanView } from "./views/Scan";
+import { SettingsDialog, type UpdateState } from "./views/Settings";
+import { SetupDialog } from "./views/Setup";
 
 const PIXELS = ["--c-r", "--yel", "--teal", "--teal", "--c-r", "--yel"];
 const NAV = [{ id: "decks", label: "Decks" }, { id: "sammlung", label: t("Sammlung", "Collection") }, { id: "scan", label: t("Scannen", "Scan") }];
 
 export function App() {
   const route = useRoute();
-  const { game, setGame, games, setGames, version, toast } = useApp();
-  const [settings, setSettings] = useState(false);
-  const [status, setStatus] = useState({ ready: false, phone: false, scans: 0 });
+  const { game, setGame, games, setup } = useApp();
+  const [settings, setSettings] = useState(false), [wizard, setWizard] = useState(false);
+  useEffect(() => { if (setup) setWizard(true); }, [setup]);
+  // Der Server sieht beim Start einmal nach, ob es eine neue Version gibt
+  const [fresh, setFresh] = useState<UpdateState["new_version"]>(null);
+  useEffect(() => { const timer = setTimeout(() => api<UpdateState>("/api/update").then(u => setFresh(u.new_version)).catch(() => {}), 6000); return () => clearTimeout(timer); }, []);
+  const [status, setStatus] = useState({ ready: false, failed: false, phone: false, scans: 0 });
   useEffect(() => {
-    const poll = () => Promise.all([api<{ ready: boolean; phone: boolean }>("/api/status"), api<unknown[]>("/api/scan/session")])
-      .then(([s, rows]) => setStatus({ ready: s.ready, phone: s.phone, scans: rows.length })).catch(() => {});
+    const poll = () => Promise.all([api<{ ready: boolean; failed: boolean; phone: boolean }>("/api/status"), api<unknown[]>("/api/scan/session")])
+      .then(([s, rows]) => setStatus(old => {
+        const now = { ready: s.ready, failed: s.failed, phone: s.phone, scans: rows.length };
+        return JSON.stringify(now) === JSON.stringify(old) ? old : now; // nichts Neues: nicht neu zeichnen
+      })).catch(() => {});
     poll(); const t = setInterval(poll, 2000); return () => clearInterval(t);
   }, []);
+
+  useEffect(() => { endRecount(); }, []);
 
   // Haupttasten sprühen beim Drücken bunte Pixel
   useEffect(() => {
@@ -32,23 +43,24 @@ export function App() {
   }, []);
 
   const [name, a, b] = route;
-  const section = name === "deck" || name === "compare" ? "decks" : name;
+  const section = name === "deck" || name === "compare" || name === "recount" ? "decks" : name;
   // Schlüssel für den Seitenübergang: Spielwechsel lädt die Ansicht neu
-  const viewKey = `${route.join("/")}|${game}`;
+  const viewKey = `${name === "sammlung" ? name : route.join("/")}|${game}`;
   const view = name === "deck" && a ? <DeckView id={a} />
     : name === "compare" && a && b ? <CompareView target={a} base={b} />
-    : name === "sammlung" ? <CollectionView />
+    : name === "recount" && a ? <RecountView id={a} />
+    : name === "sammlung" ? <CollectionView section={a} />
     : name === "scan" ? <ScanView deckName={a ? decodeURIComponent(a) : undefined} />
     : <DecksView />;
 
   return (
-    <MotionConfig reducedMotion="user">
+    <>
       <div className="shell">
         <header className="top">
           <div className="brand"><span className="brand-mark" aria-hidden="true">
             {PIXELS.map((c, i) => <i key={i} style={{ background: `var(${c})` }} />)}
           </span>Kartenscanner</div>
-          <nav className="nav">
+          <nav className="nav" aria-label={t("Bereiche", "Sections")}>
             {NAV.map(n => (
               <a key={n.id} href={`#/${n.id}`} aria-current={section === n.id ? "page" : undefined}>
                 {section === n.id && <motion.span layoutId="nav-line" className="nav-line" transition={{ duration: .3, ease: EASE }} />}
@@ -58,8 +70,9 @@ export function App() {
             ))}
           </nav>
           <div className="grow" />
-          <div className={`status${status.ready && status.phone ? " on" : ""}`}><i />{!status.ready ? t("Erkennung lädt", "Loading recognition") : status.phone ? t("Scanner bereit", "Scanner ready") : t("Handy nicht verbunden", "Phone not connected")}</div>
-          {games.length > 1 && <Tabs id="game" className="seg" value={game} onChange={g => { setGame(g); if (name === "deck" || name === "compare") location.hash = "#/decks"; }}
+          {/* Auf der Scan-Seite steht der Zustand schon groß am Kartenschacht */}
+          {(section !== "scan" || status.failed) && <div className={`status${status.failed ? " bad" : status.ready && status.phone ? " on" : ""}`}><i />{status.failed ? t("Erkennung startet nicht", "Recognition does not start") : !status.ready ? t("Erkennung lädt", "Loading recognition") : status.phone ? t("Scanner bereit", "Scanner ready") : t("Handy nicht verbunden", "Phone not connected")}</div>}
+          {games.length > 1 && <Tabs id="game" label={t("Spiel", "Game")} className="seg" value={game} onChange={g => { setGame(g); if (section === "decks") location.hash = "#/decks"; }}
             options={[{ value: "mtg", label: "Magic" }, { value: "dcg", label: "Digimon" }]} />}
           <button className="btn ghost icon-only" aria-label={t("Einstellungen", "Settings")} title={t("Einstellungen", "Settings")} onClick={() => setSettings(true)}><Icon name="settings" /></button>
         </header>
@@ -70,30 +83,12 @@ export function App() {
             </motion.div>
           </AnimatePresence>
         </main>
-        <footer className="mark">© Finraen</footer>
+        <footer className="mark">{fresh && <a href={fresh.url} target="_blank" rel="noreferrer">{t(`Version ${fresh.version} ist da`, `Version ${fresh.version} is available`)}</a>}© Finraen</footer>
       </div>
       <Splash />
-      <Dialog open={settings} onClose={() => setSettings(false)} label={t("Einstellungen", "Settings")}>
-        <h2>{t("Einstellungen", "Settings")}</h2>
-        <p>Sprache / Language</p>
-        <Tabs id="ui-lang" value={lang} options={[{ value: "de", label: "Deutsch" }, { value: "en", label: "English" }]}
-          onChange={v => { if (v !== lang) api("/api/settings", { method: "POST", body: { lang: v } }).then(() => location.reload()).catch(e => toast(e.message)); }} />
-        <p>{t("Welche Spiele sammelst du? Der Scanner erkennt nur diese und verwechselt sie dann seltener.", "Which games do you collect? The scanner only recognizes these, so it mixes them up less often.")}</p>
-        <Tabs id="games-setting" value={games.join("+") as "mtg" | "dcg" | "mtg+dcg"}
-          onChange={v => setGames(v.split("+") as Game[]).then(() => toast(t("Gespeichert", "Saved"))).catch(e => toast(e.message))}
-          options={[{ value: "mtg", label: t("Nur Magic", "Magic only") }, { value: "dcg", label: t("Nur Digimon", "Digimon only") }, { value: "mtg+dcg", label: t("Beides", "Both") }]} />
-        {games.includes("dcg") && <DigimonState open={settings} />}
-        <p className="small">
-          Kartenscanner {version}. {t("Kartendaten von", "Card data from")} <a href="https://scryfall.com" target="_blank" rel="noreferrer">Scryfall</a> {t("und", "and")} <a href="https://digimoncard.io/api-documentation" target="_blank" rel="noreferrer">DigimonCard.io</a>,{" "}
-          {t("Preise von", "prices from")} <a href="https://www.cardmarket.com" target="_blank" rel="noreferrer">Cardmarket</a>. {t("Digimon Card Game gehört Bandai.", "Digimon Card Game belongs to Bandai.")}
-        </p>
-        <p className="small" lang="en">
-          Kartenscanner is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.
-        </p>
-        <p className="small">© 2026 Finraen, {t("Code unter MIT-Lizenz.", "code under the MIT License.")}</p>
-        <div className="actions"><button className="btn" onClick={() => setSettings(false)}>{t("Fertig", "Done")}</button></div>
-      </Dialog>
-    </MotionConfig>
+      <SettingsDialog open={settings} onClose={() => setSettings(false)} onSetup={() => { setSettings(false); setWizard(true); }} />
+      <SetupDialog open={wizard} onClose={() => setWizard(false)} />
+    </>
   );
 }
 
@@ -121,20 +116,4 @@ function Splash() {
       )}
     </AnimatePresence>
   );
-}
-
-/** Digimon-Liste kommt erst beim Einschalten von DigimonCard.io: Zustand anzeigen, solange das Fenster offen ist. */
-function DigimonState({ open }: { open: boolean }) {
-  const [state, setState] = useState("");
-  useEffect(() => {
-    if (!open) return;
-    const poll = () => api<{ digimon: string }>("/api/settings").then(s => setState(s.digimon)).catch(() => {});
-    poll(); const t = setInterval(poll, 1500); return () => clearInterval(t);
-  }, [open]);
-  const text: Record<string, string> = {
-    "lädt": t("Digimon-Kartenliste wird von DigimonCard.io geladen …", "Loading the Digimon card list from DigimonCard.io …"),
-    "bereit": t("Digimon-Kartenliste ist geladen.", "The Digimon card list is loaded."),
-    "fehler": t("Die Digimon-Kartenliste konnte nicht geladen werden. Ist der PC online? Beim nächsten Start versucht es die App erneut.", "The Digimon card list could not be loaded. Is the PC online? The app tries again at the next start."),
-  };
-  return text[state] ? <p className="small">{text[state]}</p> : null;
 }

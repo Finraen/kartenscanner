@@ -37,13 +37,21 @@ A deck of 100 cards is in within a few minutes.
 
 ### Collection with prices
 
-Every card shows its Cardmarket price in euros, updated once a day (30-day average). You can search, filter and also add cards by hand.
+Every card shows its Cardmarket price in euros, updated once a day (30-day average). You can search, filter by type, cost, price and storage place, and also add cards by hand. The app records the value every day and shows what went up or down.
+
+There is also a wish list with target prices, a list of spare cards and a way to match with friends: everyone saves a trade file and the app shows who has what for whom. The collection can be saved and loaded as CSV.
 
 ![Collection with Cardmarket prices](docs/en/sammlung.png)
 
+### Edition and foil
+
+For Magic cards the app also reads the set code and collector number at the bottom of the card and then uses the price of exactly that printing. In my own test of 124 scans that worked for 94 %. If it cannot read the line, the edition stays open and the cheapest printing counts. It notices foils by the star next to the set code, but sometimes misses it. You can switch foil on the phone and on the PC, and choose the edition by hand in the card view.
+
 ### Decks and what is missing
 
-Paste deck lists from Moxfield, Archidekt or digimoncard.io. You see what you own, what is missing and what it costs. One click copies the missing cards as a list for Cardmarket. If the deck is already on your table, you can scan it instead.
+Paste deck lists from Moxfield, Archidekt or digimoncard.io as text. For Archidekt the link is enough. You see what you own, what is missing and what it costs. One click copies the missing cards as a list for Cardmarket. If the deck is already on your table, you can scan it instead.
+
+You can edit decks, check them against format rules, look at statistics, draw a test hand, recount them with the scanner and save them as an image.
 
 ![Deck with missing cards](docs/en/deck.png)
 
@@ -57,6 +65,10 @@ Paste deck lists from Moxfield, Archidekt or digimoncard.io. You see what you ow
     <td>Upgrading a precon: which cards go in and which go back to your collection.</td>
   </tr>
 </table>
+
+### On the phone
+
+While scanning you see the price and how many you already own. Expensive cards light up and sound different. If you like, the phone shows in large letters which pile a card belongs to: by color, by price, missing in a deck or duplicate. One tap takes back the last card. You can also look at your collection and decks on the phone while the app runs on the PC and both are on the same Wi-Fi.
 
 ### Digimon
 
@@ -80,15 +92,31 @@ Everything else, including the certificate warning on the phone and updates, is 
 | Phone | With a camera, on the same Wi-Fi as the PC. Tested with an iPhone. Android with Chrome should work the same way but has not been tried yet. |
 | Internet | For card images and prices. Photos, collection and decks stay on your PC. |
 
+## Privacy and security
+
+There is no account, no tracking and no server of mine. Photos, collection and decks stay on your PC. The app only downloads:
+
+| From | What | When |
+|---|---|---|
+| Cardmarket | complete price list | once a day at startup, can be switched off; on the very first start only after the setup help |
+| GitHub | number of the latest version | at startup, same switch |
+| Scryfall, DigimonCard.io | card images | when a card is shown for the first time |
+| Scryfall, DigimonCard.io | card lists | when you load new cards or switch on Digimon |
+| Archidekt | one deck | when you paste its link |
+
+As with any download, these services see your IP address and the name and version of the app. For images they also see which card it is.
+
+The phone needs the key from the QR code, without it the PC answers no request. With it, the phone can scan and look at the collection but not change it. Everything else only works on the PC itself. The connection is encrypted. Scan photos are deleted after 60 days.
+
 ## Support
 
-This is a hobby project, so replies and updates can take a while. Found a bug or have an idea? Open an [issue](../../issues), in English or German. The Magic card data is part of the download, so cards from new sets are recognized once a new version is out.
+This is a hobby project, so replies and updates can take a while. Found a bug or have an idea? Open an [issue](../../issues), in English or German. Load cards from new sets with "Load new cards" in the settings.
 
 ## Holder
 
 The phone has to lie level, camera down, about 15 to 20 cm above the card. Any stable holder will do.
 
-If you have a 3D printer: [`hardware/v2`](hardware/v2) contains a holder made for the iPhone 17 Pro. It needs no supports, has a slot for cards with and without sleeves, and the pillars can be stored in the base. See [PRINTING.md](hardware/v2/PRINTING.md) for printing notes.
+If you have a 3D printer: [`hardware/v2`](hardware/v2) contains a holder made for the iPhone 17 Pro. It needs no supports, has a slot for cards with and without sleeves, and the pillars can be stored in the base. For other phones, measure yours under "Holder for your phone" in the settings and save a matching plate. Only the iPhone 17 Pro has been tried so far. See [PRINTING.md](hardware/v2/PRINTING.md) for printing notes.
 
 ![3D holder from the front and the back](docs/halterung.png)
 
@@ -129,8 +157,12 @@ The image model `data/models/dinov2_small.onnx` is an ONNX export of [DINOv2 ViT
 | `app/recognize.py` | Recognition: DINOv2 image comparison, RapidOCR, finding the card in the picture |
 | `app/digimon.py` | Loads and stores the Digimon card list from DigimonCard.io |
 | `app/catalog.py`, `app/prices.py`, `app/db.py` | Catalog and deck lists, Cardmarket prices, SQLite |
+| `app/edition.py`, `app/decktools.py` | Set code, number and foil; format rules, statistics and test hand |
+| `app/transfer.py`, `app/update.py` | CSV and trade files; loading new cards and the version notice |
+| `app/safe.py` | Limits for downloads and for keys and certificates |
 | `app/lang.py`, `app/web/src/i18n.ts` | Language: each text has its German and English version side by side |
 | `app/static/scan.html` | Phone page with camera, frame and auto scan |
+| `app/static/view.html` | Collection and decks on the phone |
 | `app/web/` | PC interface (React and Vite) |
 
 The comments in the code are in German.

@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "app"))
 from version import VERSION
 
-DATA_FILES = ["cards.json", "details.json", "index.npy", "index_ids.json", "models/dinov2_small.onnx"]
+DATA_FILES = ["cards.json", "details.json", "index.npy", "index_ids.json", "prints.json", "models/dinov2_small.onnx"]
 NAME = f"Kartenscanner-{VERSION}"
 OUT = ROOT / "release" / NAME
 
